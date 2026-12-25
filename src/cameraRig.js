@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { easeInOutCubic } from './easing.js';
-import { applyExteriorClipGuard } from './clipGuard.js';
-import { interiorCamPos, interiorCamTarget, screenCamPos, screenCamTarget, heroCamTarget } from './positions.js';
+import { orbitPath, ease } from './cameraPath.js';
+import { interiorCamPos, interiorCamTarget, heroCamTarget } from './positions.js';
 
-export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilterRepaint }) {
+export function createCameraRig({ camera, renderer, screenFrame, lens }) {
   const hud = document.getElementById('hud');
   const hudHint = document.querySelector('.hud-hint');
-  const transitionFadeEl = document.getElementById('transitionFade');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const TRANSITION_MS = 1600;
   const LOOK_SENSITIVITY = 0.0025;
@@ -16,23 +15,15 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
   const FISHEYE_EXTERIOR = { strength: 0.30, zoom: 1.12 };
   const FISHEYE_FLAT      = { strength: 0.0,  zoom: 1.0 };
 
-  const SHELL_CROSSING_PAIRS = new Set([
-    'exterior->interior', 'interior->exterior',
-    'exterior->screen',   'screen->exterior',
-    'freelook->interior', 'interior->freelook',
-    'freelook->screen',   'screen->freelook',
-  ]);
-
-  const HARD_CUT_PAIRS = new Set(['exterior->screen', 'screen->exterior', 'freelook->screen', 'screen->freelook']);
-
   let camState = 'exterior';
+  let destination = 'exterior';
   let controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(heroCamTarget);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.minDistance = 5;
-  controls.maxDistance = 16;
+  controls.minDistance = 3;
+  controls.maxDistance = 6;
   controls.minPolarAngle = Math.PI / 6;
   controls.maxPolarAngle = Math.PI / 1.9;
   controls.enabled = false;
@@ -47,7 +38,17 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
 
   let lookYaw = 0;
   let lookPitch = 0;
+  let goalYaw=0,goalPitch=0,lastLook=0;
   let isLooking = false;
+  let pan = null;
+  function revealDash(){
+    if (camState !== 'interior') return;
+    const d=interiorCamTarget.clone().sub(interiorCamPos).normalize();
+    const yaw=Math.atan2(d.x,d.z);
+    const delta=Math.atan2(Math.sin(yaw-lookYaw),Math.cos(yaw-lookYaw));
+    if(Math.abs(delta)>.8) return;
+    pan={start:performance.now(),yaw:lookYaw,pitch:lookPitch,delta,to:Math.asin(d.y)};
+  }
   let lastPointerX = 0;
   let lastPointerY = 0;
 
@@ -55,9 +56,23 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
     const dir = new THREE.Vector3().subVectors(toTarget, fromPos).normalize();
     lookPitch = Math.asin(dir.y);
     lookYaw = Math.atan2(dir.x, dir.z);
+    goalYaw=lookYaw;goalPitch=lookPitch;lastLook=performance.now();
   }
 
   function applyLook() {
+    const now=performance.now();
+    const weight=reduced?1:1-Math.exp(-Math.max(0,now-lastLook)/46);
+    lastLook=now;
+    if (pan) {
+      const t=THREE.MathUtils.smoothstep(performance.now()-pan.start,120,1610);
+      lookYaw=pan.yaw+pan.delta*t;
+      lookPitch=THREE.MathUtils.lerp(pan.pitch,pan.to,t);
+      goalYaw=lookYaw;goalPitch=lookPitch;
+      if (t===1) pan=null;
+    } else {
+      lookYaw+=(goalYaw-lookYaw)*weight;
+      lookPitch+=(goalPitch-lookPitch)*weight;
+    }
     const dir = new THREE.Vector3(
       Math.cos(lookPitch) * Math.sin(lookYaw),
       Math.sin(lookPitch),
@@ -69,20 +84,23 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (camState === 'interior') {
+      pan=null;
       isLooking = true;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
     }
   });
-  window.addEventListener('pointerup', () => { isLooking = false; });
+  for (const event of ['pointerup', 'pointercancel', 'blur']) {
+    window.addEventListener(event, () => { isLooking = false; });
+  }
   window.addEventListener('pointermove', (e) => {
     if (!isLooking || camState !== 'interior') return;
     const dx = e.clientX - lastPointerX;
     const dy = e.clientY - lastPointerY;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
-    lookYaw -= dx * LOOK_SENSITIVITY;
-    lookPitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, lookPitch - dy * LOOK_SENSITIVITY));
+    goalYaw -= dx * LOOK_SENSITIVITY;
+    goalPitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, goalPitch - dy * LOOK_SENSITIVITY));
   });
 
   let freeLookIdleTimer = null;
@@ -105,15 +123,6 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
   renderer.domElement.addEventListener('pointermove', resetFreeLookIdleTimer);
   renderer.domElement.addEventListener('wheel', resetFreeLookIdleTimer, { passive: true });
 
-  let transitionFadeTimer = null;
-  function flashTransitionMask(durationMs = 260) {
-    if (!transitionFadeEl) return;
-    transitionFadeEl.classList.add('active');
-    clearTimeout(transitionFadeTimer);
-
-    transitionFadeTimer = setTimeout(() => transitionFadeEl.classList.remove('active'), durationMs);
-  }
-
   let transitionStartTime = 0;
   let tweenStartPos = new THREE.Vector3();
   let tweenEndPos = new THREE.Vector3();
@@ -121,14 +130,28 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
   let tweenEndTarget = new THREE.Vector3();
   let transitionCurve = null;
   let transitionDuration = TRANSITION_MS;
-  let skipClipGuard = false;
+  let arc=null,delay=0,initialFov=45;
+  const initialRotation=new THREE.Quaternion(),finalRotation=new THREE.Quaternion();
+  const lookMatrix=new THREE.Matrix4();
+  const exterior=s=>['engine','exterior','freelook','walk','doorway'].includes(s);
+  let pausedAt=null;
   let onTransitionFinish = null;
   let tweenStartFisheye = { ...FISHEYE_EXTERIOR };
   let tweenEndFisheye = { ...FISHEYE_EXTERIOR };
 
   function beginTransition(toPos, toTarget, nextState, opts = {}) {
-    const fromState = camState;
-    const pairKey = `${fromState}->${nextState}`;
+    pan=null;
+    const interrupted = camState === 'transitioning';
+    const fromState = interrupted ? destination : camState;
+    const closingDoor=fromState==='doorway' && nextState==='exterior';
+    if(closingDoor){
+      // Keep the driver-side shot through the latch, including click-away and Home.
+      toPos=camera.position.clone();
+      toTarget=toPos.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()),2.55);
+      opts={duration:1200,delay:.5};
+    }
+    destination = nextState;
+
     console.log(`[transition] START ${fromState} -> ${nextState} @ ${performance.now().toFixed(0)}ms`);
     camState = 'transitioning';
     controls.enabled = false;
@@ -138,71 +161,61 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
 
     transitionStartListeners.forEach((fn) => fn(nextState, fromState));
 
-    const isExteriorish = nextState === 'exterior' || nextState === 'freelook';
+    const doorway=nextState==='doorway';
+    const engine=nextState==='engine';
+    const isExteriorish = exterior(nextState);
 
     if (hud) hud.classList.toggle('visible', nextState !== 'screen');
 
     document.body.classList.toggle('hud-hidden', !isExteriorish);
 
-    const isCabin = (s) => s === 'interior' || s === 'screen';
-    const willExpand = !isExteriorish;
-    const frameSizeChanging = screenFrame.classList.contains('expanded') !== willExpand;
-
-    const cabinHop = isCabin(fromState) && isCabin(nextState) && fromState !== nextState;
-    if (frameSizeChanging) {
-
-      flashTransitionMask(HARD_CUT_PAIRS.has(pairKey) ? TRANSITION_MS + 50 : undefined);
-
-      kickFilterRepaint();
-    } else if (cabinHop) {
-
-      kickFilterRepaint();
-    }
-    screenFrame.classList.toggle('expanded', willExpand);
-    if (nextState === 'interior') {
-      if (hudHint) hudHint.textContent = 'Drag to look around. Press ESC or click outside the car to get out';
+    screenFrame.classList.toggle('expanded', !isExteriorish);
+    if(nextState==='walk'){
+      if(hudHint) hudHint.textContent=matchMedia('(pointer: coarse)').matches?'Move with pad · Drag to look · Tap car':'WASD to move · Drag to look · Click car';
+    }else if(engine){
+      if(hudHint) hudHint.textContent='SR20DET · Drag to inspect · Hood or Esc to close';
+    }else if (doorway) {
+      if(hudHint) hudHint.textContent='Click the doorway to enter · Click away to close';
+    } else if (nextState === 'interior') {
+      if (hudHint) hudHint.textContent = 'Turn the key by the steering wheel · Drag to look around · Esc to exit';
     } else if (isExteriorish) {
-      if (hudHint) hudHint.textContent = 'Click the car to get in';
+      if (hudHint) hudHint.textContent = 'Click hood (B), body or lights · K credentials';
     }
 
     tweenStartFisheye = {
       strength: lens.uniforms.strength.value,
       zoom: lens.uniforms.zoom.value,
     };
-    tweenEndFisheye = isExteriorish ? FISHEYE_EXTERIOR : FISHEYE_FLAT;
+    tweenEndFisheye = isExteriorish && !doorway && !engine && nextState!=='walk' ? FISHEYE_EXTERIOR : FISHEYE_FLAT;
 
-    const CABIN_POS = { interior: interiorCamPos, screen: screenCamPos };
-    const CABIN_TARGET = { screen: screenCamTarget };
-
-    if (CABIN_POS[fromState]) {
-      tweenStartPos.copy(CABIN_POS[fromState]);
-    } else {
-      tweenStartPos.copy(camera.position);
-    }
-
-    if (CABIN_TARGET[fromState]) {
-      tweenStartTarget.copy(CABIN_TARGET[fromState]);
-    } else {
-      const currentDir = new THREE.Vector3();
-      camera.getWorldDirection(currentDir);
-      tweenStartTarget.copy(camera.position).add(currentDir);
-    }
+    tweenStartPos.copy(camera.position);
     tweenEndPos.copy(toPos);
     tweenEndTarget.copy(toTarget);
-    transitionStartTime = performance.now();
-    transitionDuration = opts.duration ?? TRANSITION_MS;
-    skipClipGuard = !!opts.skipClipGuard;
-
-    const crossesShell = SHELL_CROSSING_PAIRS.has(pairKey);
-    if (opts.via) {
-      transitionCurve = new THREE.QuadraticBezierCurve3(tweenStartPos.clone(), opts.via.clone(), tweenEndPos.clone());
-    } else if (crossesShell) {
-      const mid = tweenStartPos.clone().lerp(tweenEndPos, 0.5);
-      mid.y += 1.4;
-      transitionCurve = new THREE.QuadraticBezierCurve3(tweenStartPos.clone(), mid, tweenEndPos.clone());
-    } else {
-      transitionCurve = null;
+    initialRotation.copy(camera.quaternion);
+    initialFov=camera.fov;
+    finalRotation.setFromRotationMatrix(lookMatrix.lookAt(toPos,toTarget,camera.up));
+    const direction=camera.getWorldDirection(new THREE.Vector3());
+    tweenStartTarget.copy(camera.position).addScaledVector(direction,Math.max(1,camera.position.length()));
+    transitionStartTime=performance.now();
+    delay=opts.delay??0;
+    arc=null;
+    transitionCurve=null;
+    if(closingDoor){
+      tweenStartTarget.copy(toTarget);
+    }else if(opts.via){
+      transitionCurve=new THREE.QuadraticBezierCurve3(tweenStartPos.clone(),opts.via.clone(),toPos.clone());
+    }else if(nextState==='walk'||(fromState==='walk'&&nextState==='exterior')){
+      // Direct blend to eye level or cut back to the establishing shot.
+    }else if(exterior(fromState)&&isExteriorish){
+      arc=orbitPath(tweenStartPos,tweenEndPos);
+    }else if(fromState==='doorway'||nextState==='doorway'){
+      // Pass through the window opening behind the moving leading edge.
+      const guides=[new THREE.Vector3(-1.43,1.005,-.49),new THREE.Vector3(-.82,.944,-.154)];
+      if(nextState==='doorway')guides.reverse();
+      transitionCurve=new THREE.CatmullRomCurve3([tweenStartPos.clone(),...guides,toPos.clone()]);
     }
+    transitionDuration=reduced?1:Math.max(opts.duration??TRANSITION_MS,arc?920+arc.turn*640:0);
+    if(reduced)delay=0;
 
     onTransitionFinish = () => {
       camState = nextState;
@@ -213,25 +226,38 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
       controls.enableDamping = false;
       controls.dampingFactor = 0.08;
       controls.enablePan = false;
-      controls.minDistance = 5;
-      controls.maxDistance = 16;
+      controls.minDistance = 3;
+      controls.maxDistance = 6;
       controls.minPolarAngle = Math.PI / 6;
       controls.maxPolarAngle = Math.PI / 1.9;
       controls.enabled = false;
 
       if (nextState === 'interior') {
-        setLookFromDirection(interiorCamPos, interiorCamTarget);
+        setLookFromDirection(interiorCamPos, toTarget);
         applyLook();
+      } else if (nextState === 'doorway' || nextState === 'walk') {
+        camera.lookAt(toTarget);
       } else if (nextState === 'screen') {
+        controls.minDistance=0.05;
         controls.update();
         hooks.onEnterScreen();
       } else if (nextState === 'exterior') {
 
-        hooks.onEnterExterior();
+        camera.lookAt(toTarget);
+        hooks.onEnterExterior(closingDoor ? toTarget : null);
+      } else if (nextState === 'engine') {
+        controls.minDistance=1.31;
+        controls.maxDistance=4.35;
+        controls.minPolarAngle=.35;
+        controls.maxPolarAngle=1.22;
+        controls.minAzimuthAngle=-1.13;
+        controls.maxAzimuthAngle=1.13;
+        controls.enabled=true;
+        controls.update();
       } else if (nextState === 'freelook') {
 
-        controls.minDistance = 4.2;
-        controls.maxDistance = 10;
+        controls.minDistance = 3;
+        controls.maxDistance = 6;
         controls.enabled = true;
         controls.update();
         armFreeLookIdleTimer();
@@ -244,18 +270,24 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
   }
 
   function updateTransition() {
-    const t = Math.min((performance.now() - transitionStartTime) / transitionDuration, 1);
-    const eased = easeInOutCubic(t);
-    if (transitionCurve) {
-      camera.position.copy(transitionCurve.getPoint(eased));
-    } else {
-      camera.position.lerpVectors(tweenStartPos, tweenEndPos, eased);
+    const t=THREE.MathUtils.clamp((performance.now()-transitionStartTime)/transitionDuration,0,1);
+    const eased=ease(t);
+    const travel=ease(Math.max(0,(t-delay)/(1-delay)));
+    if(arc)arc.at(camera.position,travel);
+    else if(transitionCurve)transitionCurve.getPointAt(travel,camera.position);
+    else camera.position.lerpVectors(tweenStartPos,tweenEndPos,travel);
+    controls.target.lerpVectors(tweenStartTarget,tweenEndTarget,eased);
+    if(arc){
+      camera.lookAt(controls.target);
+      // Preserve any residual roll from the cinematic shot.
+      if(t<.18)camera.quaternion.slerp(initialRotation,1-ease(t/.18));
+    }else{
+      camera.quaternion.slerpQuaternions(initialRotation,finalRotation,eased);
     }
-    if (!skipClipGuard) applyExteriorClipGuard(camera.position);
-    controls.target.lerpVectors(tweenStartTarget, tweenEndTarget, eased);
-    camera.lookAt(controls.target);
-    lens.uniforms.strength.value = THREE.MathUtils.lerp(tweenStartFisheye.strength, tweenEndFisheye.strength, eased);
-    lens.uniforms.zoom.value = THREE.MathUtils.lerp(tweenStartFisheye.zoom, tweenEndFisheye.zoom, eased);
+    camera.fov=THREE.MathUtils.lerp(initialFov,destination==='walk'?63:45,eased);
+    camera.updateProjectionMatrix();
+    lens.uniforms.strength.value = THREE.MathUtils.lerp(tweenStartFisheye.strength, tweenEndFisheye.strength, travel);
+    lens.uniforms.zoom.value = THREE.MathUtils.lerp(tweenStartFisheye.zoom, tweenEndFisheye.zoom, travel);
     if (t >= 1 && onTransitionFinish) {
 
       const finish = onTransitionFinish;
@@ -270,10 +302,10 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
     }
   }
 
+  function pause(now){pausedAt=now;}
   function resumeFromHidden(now) {
-    if (camState === 'transitioning') {
-      transitionStartTime = now - transitionDuration;
-    }
+    if(camState==='transitioning' && pausedAt!==null)transitionStartTime+=now-pausedAt;
+    pausedAt=null;
     if (camState === 'freelook') armFreeLookIdleTimer();
   }
 
@@ -287,13 +319,16 @@ export function createCameraRig({ camera, renderer, screenFrame, lens, kickFilte
 
   return {
     beginTransition,
+    revealDash,
+    hint(text){ if(hudHint) hudHint.textContent=text; },
     updateTransition,
     applyLook,
     getState: () => camState,
+    getDestination: () => destination,
     getControls: () => controls,
     setHooks,
     onTransitionStart,
-    resumeFromHidden,
+    pause,resumeFromHidden,
     setCalibrating,
     isCalibrating,
   };

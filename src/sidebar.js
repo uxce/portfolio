@@ -1,6 +1,5 @@
 import { playerState } from './musicPlayer.js';
 
-const GITHUB_URL = 'https://github.com/uxce';
 
 const NAV_ITEMS = [
   { id: 'home',     label: 'HOME',     jp: 'ホーム' },
@@ -21,7 +20,6 @@ export function createSidebar({ musicPlayer, onNav }) {
   const btnPlay = document.getElementById('sbPlay');
   const btnPrev = document.getElementById('sbPrev');
   const btnNext = document.getElementById('sbNext');
-  const githubLink = document.querySelector('.hud-link');
 
   let activeTab = 'home';
   const navRows = NAV_ITEMS.map((item) => {
@@ -47,7 +45,6 @@ export function createSidebar({ musicPlayer, onNav }) {
   }
   setActiveTab('home');
 
-  if (githubLink) githubLink.href = GITHUB_URL;
 
   if (btnPlay) btnPlay.addEventListener('click', () => musicPlayer.togglePlay());
   if (btnPrev) btnPrev.addEventListener('click', () => musicPlayer.prevTrack());

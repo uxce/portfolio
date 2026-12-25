@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node tests/intro.mjs && node tests/sounds.mjs && node tests/stereo.mjs && node tests/walk.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "predeploy": "npm run build",

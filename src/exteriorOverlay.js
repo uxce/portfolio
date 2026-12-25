@@ -22,11 +22,13 @@ export function createExteriorOverlay({ onProjectOpen } = {}) {
   function open(tabId) {
     activateTab(tabId);
     overlayEl.classList.add('visible');
+    document.body.classList.add('panel-open');
     replayEntrance();
   }
 
   function close() {
     overlayEl.classList.remove('visible');
+    document.body.classList.remove('panel-open');
   }
 
   function isOpen() {

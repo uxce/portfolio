@@ -1,14 +1,13 @@
 import { easeInOutCubic } from './easing.js';
 
 export const INTRO_TIMING = {
-  flashAt: 3000,
-  clear: [0.13, 0.27],
-  build: [0.27, 0.70],
-  eye:   [0.73, 1.00],
+  minLoadMs: 1200,  // so a cached load still shows the lamp drawing
+  revealMs: 900,    // car outline build, once loading is done
   flashRampMs: 250,
   flareMs: 350,
   fadeMs: 1000,
 };
+const BUILD_SHARE = 0.7; // lamp lines take 0-70% of loading, eye ring the rest
 
 const REF_ASPECT = 1920 / 948;
 
@@ -35,7 +34,7 @@ const LINE = [[107, 173, 217], [140, 196, 232], [191, 227, 247]];
 const FILL_COLOR = '#6fc0ff';
 const LINE_WIDTH = 1.5;
 const LAMP_UNITS_W = 420;
-const CALIBRATE = new URLSearchParams(location.search).has('lampcal');
+const CALIBRATE = import.meta.env?.DEV && new URLSearchParams(location.search).has('lampcal');
 
 const NS = 'http://www.w3.org/2000/svg';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -121,17 +120,12 @@ export function createIntroScreen({ fisheye = 0.30 } = {}) {
   };
   addEventListener('resize', onResize);
 
-  const T = () => INTRO_TIMING.flashAt;
-  function progress(t) {
-    const P = INTRO_TIMING, total = T();
-    const win = ([a, b]) => easeInOutCubic(clamp01((t - a * total) / ((b - a) * total)));
-    const sinceFlash = (t - total) / P.flashRampMs;
+  function lampState(p, reveal = 0, flash = 0) {
     return {
-      t,
-      clear: win(P.clear),
-      build: win(P.build),
-      eye: win(P.eye),
-      flash: t >= total ? 1 - Math.pow(1 - clamp01(sinceFlash), 3) : 0,
+      clear: easeInOutCubic(reveal),
+      build: clamp01(p / BUILD_SHARE),
+      eye: clamp01((p - BUILD_SHARE) / (1 - BUILD_SHARE)),
+      flash,
     };
   }
 
@@ -164,7 +158,7 @@ export function createIntroScreen({ fisheye = 0.30 } = {}) {
       `drop-shadow(0 0 ${6 + 2 * flash}px rgba(255,255,255,${(0.4 * eye + 0.2 * flash).toFixed(3)})) ` +
       `drop-shadow(0 0 ${5 + 11 * eye + 12 * flash}px rgba(120,190,255,${(0.22 + 0.33 * eye + 0.4 * flash).toFixed(3)}))`;
   }
-  apply(progress(0));
+  apply(lampState(0));
 
   function calibrate() {
     const num = (name, fallback) => parseFloat(getComputedStyle(loader).getPropertyValue(name)) || fallback;
@@ -193,25 +187,31 @@ export function createIntroScreen({ fisheye = 0.30 } = {}) {
     applyCal();
   }
 
-  function setProgress() {}
+  let target = 0;
+  function setProgress(p) {
+    target = Math.max(target, clamp01(p));
+  }
 
-  function complete({ onFrame, startTime = performance.now() } = {}) {
-    const P = INTRO_TIMING, total = T();
-
-    const now = performance.now();
-    if (now - startTime > P.build[0] * total) startTime = now - P.clear[0] * total;
-
-    let calibrated = false;
+  function complete({ onFrame } = {}) {
+    const P = INTRO_TIMING;
+    let shown = 0, last = performance.now(), loadedAt = null, calibrated = false;
     return new Promise((resolve) => {
       (function frame() {
-        let t = performance.now() - startTime;
-        if (CALIBRATE) t = Math.min(t, P.build[1] * total + 200);
-        const v = progress(t);
-        apply(v);
-        if (onFrame) onFrame(v);
-        if (CALIBRATE) {
-          if (!calibrated && t >= P.build[1] * total + 200) { calibrated = true; calibrate(); }
-        } else if (t >= total + P.flareMs) { resolve(); return; }
+        const now = performance.now();
+        const goal = CALIBRATE ? Math.min(target, BUILD_SHARE) : target;
+        shown = Math.min(goal, shown + (now - last) / P.minLoadMs);
+        last = now;
+        if (shown >= 1 && loadedAt === null) loadedAt = now;
+
+        const since = loadedAt === null ? 0 : now - loadedAt;
+        const rev = clamp01(since / P.revealMs);
+        const flash = 1 - Math.pow(1 - clamp01((since - P.revealMs) / P.flashRampMs), 3);
+        apply(lampState(shown, rev, flash));
+        loader.setAttribute('aria-valuenow', Math.round(shown * 100));
+        if (onFrame) onFrame({ build: easeInOutCubic(rev), eye: rev });
+
+        if (CALIBRATE && !calibrated && shown >= BUILD_SHARE) { calibrated = true; calibrate(); }
+        if (since >= P.revealMs + P.flareMs) { resolve(); return; }
         requestAnimationFrame(frame);
       })();
     });

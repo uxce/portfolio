@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+.cleanup-backup/
+.env
+.env.*
+!.env.example

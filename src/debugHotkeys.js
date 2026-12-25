@@ -23,7 +23,7 @@ export function createDebugHotkeys({ camera, cameraRig, kickFilterRepaint }) {
       } else {
         console.log('Calibration OFF.');
       }
-    } else if (e.key === 'g') {
+    } else if (e.key === 'G' && e.shiftKey) {
       kickFilterRepaint();
       console.log(`[manual] repaint kick @ ${performance.now().toFixed(0)}ms`);
     }

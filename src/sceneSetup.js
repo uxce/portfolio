@@ -14,7 +14,7 @@ export function createSceneSetup() {
   camera.lookAt(INTRO_CAM_TARGET);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setSize(screenFrame.clientWidth, screenFrame.clientHeight);
+  renderer.setSize(screenFrame.clientWidth, screenFrame.clientHeight,false);
   screenFrame.appendChild(renderer.domElement);
 
   const lens = createLensDistortion(renderer, scene, camera, screenFrame.clientWidth, screenFrame.clientHeight);
@@ -24,16 +24,22 @@ export function createSceneSetup() {
   dirLight.position.set(5, 10, 5);
   scene.add(dirLight);
 
-  const resizeObserver = new ResizeObserver(() => {
-    const w = screenFrame.clientWidth;
-    const h = screenFrame.clientHeight;
-    if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    lens.setSize(w, h);
-  });
-  resizeObserver.observe(screenFrame);
-
-  return { scene, camera, renderer, lens, screenFrame };
+  // CSS interpolates the frame. Change the projection every frame but keep
+  // the render targets allocated until the animation settles. Resizing the
+  // canvas after drawing can present a cleared buffer for one frame.
+  let width=screenFrame.clientWidth,height=screenFrame.clientHeight,lastChange=0;
+  function syncFrame(now){
+    const w=screenFrame.clientWidth,h=screenFrame.clientHeight;
+    if(!w||!h)return;
+    if(width!==w||height!==h){
+      width=w;height=h;lastChange=now;
+      camera.aspect=w/h;
+      camera.updateProjectionMatrix();
+    }
+    if(now-lastChange>80 && (renderer.domElement.width!==w||renderer.domElement.height!==h)){
+      renderer.setSize(w,h,false);
+      lens.setSize(w,h);
+    }
+  }
+  return { scene, camera, renderer, lens, screenFrame, syncFrame };
 }

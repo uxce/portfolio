@@ -2,9 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=uxce1" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>?</title>
+    <title>Alex | IT Student</title>
     <style>
       html, body { margin: 0; background: #060503; overflow: hidden; }
       #viewport { position: fixed; inset: 0; }
@@ -15,11 +17,31 @@
     </style>
   </head>
   <body class="intro-active">
+    <main id="simple" hidden style="position:fixed;inset:0;z-index:1000;overflow:auto;background:#060503;color:#dbe8f2;font:16px/1.6 system-ui,sans-serif;padding:32px 20px">
+      <div style="max-width:560px;margin:0 auto">
+        <h1>Alex</h1>
+        <p>IT student at UCF, focused on cybersecurity.</p>
+        <p><a style="color:#aaddff" href="https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/Resume_Alex_Hila_AUG.pdf">Résumé</a> · <a style="color:#aaddff" href="https://www.linkedin.com/in/alx1/">LinkedIn</a> · <a style="color:#aaddff" href="https://github.com/uxce">GitHub</a></p>
+        <h2>Projects</h2>
+        <p><b>inBiome security research:</b> reported two unauthenticated API endpoints; both were patched and retested.</p>
+        <p><b>Hack@UCF blue team:</b> 4th of 55 teams, defending two Windows servers.</p>
+        <p><b>Discord message deleter:</b> a Python desktop app for bulk-deleting messages.</p>
+        <p id="simpleRetry"><a style="color:#aaddff" href="./">Try the 3D version</a></p>
+      </div>
+    </main>
 
+    <dialog id="credentials" aria-labelledby="credTitle">
+      <button class="credClose" aria-label="Close credentials">×</button>
+      <small>alex@uxce:~$ cat credentials</small>
+      <h2 id="credTitle">Alex Hila</h2>
+      <div class="credList"><button>CompTIA Tech+</button><button>Microsoft Specialist 2019</button></div>
+      <div id="credBody" aria-live="polite"></div>
+    </dialog>
     <div id="viewport">
 
     <div id="introScreen">
       <canvas id="introGrainCanvas"></canvas>
+      <a href="?simple" style="position:absolute;bottom:24px;z-index:3;color:#8a9daf;font:12px monospace">Skip to simple version</a>
       <div class="intro-scanlines"></div>
       <div class="intro-vignette"></div>
       <div class="intro-loader" id="introLoader" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -39,22 +61,21 @@
       </div>
     </div>
 
-    <div id="hudBottomRight">
-      <div class="hud-br-line">[ESC]: EXIT CAR</div>
-      <div class="hud-br-line">[CLICK]: INTERACT</div>
+    <div id="hud">
+      <div class="hud-hint">Click the car to open the driver’s door</div>
     </div>
 
     <aside id="sidebar">
       <div class="hud-cluster">
-        <div class="hud-label">YOU ARE VIEWING</div>
-        <div class="hud-title" id="hudTitle">idk</div>
+        <div class="shell-prompt" aria-label="Alex at UXCE"><span id="hudTitle">alex</span><span>@</span>uxce<span>:</span>~$<i></i></div>
         <div class="hud-date" id="hudDate">--:-- -- -- --------, ----</div>
       </div>
 
       <nav id="sbNav"></nav>
 
       <div class="hud-cluster hud-bottom">
-        <a href="#" class="hud-link" target="_blank" rel="noopener">GITHUB →</a>
+        <a href="https://github.com/uxce" class="hud-link" target="_blank" rel="noopener">GITHUB →</a>
+        <a href="https://www.linkedin.com/in/alx1/" class="hud-link" target="_blank" rel="noopener">LINKEDIN →</a>
       </div>
 
       <div class="hud-cluster hud-music">
@@ -93,7 +114,7 @@
               <span class="ext-highlight">cybersecurity</span>. I also like
               working on cars.
             </p>
-            <div class="tl-hint">Click into the car for more →</div>
+            <div class="tl-hint">Open the driver’s door to explore →</div>
           </section>
           <section class="ext-page" data-panel="projects">
             <h2>PROJECTS</h2>
@@ -102,7 +123,7 @@
               <a class="ext-card" href="#" data-project="pentest">
                 <span class="ext-card-img">
                   <span class="ext-card-fallback">PT</span>
-                  <img src="https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/frontpage_cleaned.png" alt="" loading="lazy" onerror="this.style.display='none'">
+                  <img src="https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/frontpage_cleaned.png" alt="" loading="lazy" data-hide-on-error>
                 </span>
                 <span class="ext-card-body">
                   <span class="ext-card-title">INBIOME PEN TEST</span>
@@ -112,7 +133,7 @@
               <a class="ext-card" href="#" data-project="blueteam">
                 <span class="ext-card-img">
                   <span class="ext-card-fallback">BT</span>
-                  <img src="https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/hpcc3/hpcc3group.jpg" alt="" loading="lazy" onerror="this.style.display='none'">
+                  <img src="https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/hpcc3/hpcc3group.jpg" alt="" loading="lazy" data-hide-on-error>
                 </span>
                 <span class="ext-card-body">
                   <span class="ext-card-title">HACK@UCF BLUE TEAM</span>
@@ -122,7 +143,7 @@
               <a class="ext-card" href="#" data-project="discord">
                 <span class="ext-card-img">
                   <span class="ext-card-fallback">DC</span>
-                  <img src="https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/discMessage/discord.png" alt="" loading="lazy" onerror="this.style.display='none'">
+                  <img src="https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/discMessage/discord.png" alt="" loading="lazy" data-hide-on-error>
                 </span>
                 <span class="ext-card-body">
                   <span class="ext-card-title">DISCORD MSG DELETER</span>
@@ -269,7 +290,7 @@
               <button class="os-article-back" id="osArticleBack" type="button">← Back to projects</button>
               <div class="os-article-hero">
                 <span class="os-article-hero-fallback" id="osArticleHeroFallback"></span>
-                <img id="osArticleImg" src="" alt="" loading="lazy" onerror="this.style.display='none'">
+                <img id="osArticleImg" src="" alt="" loading="lazy" data-hide-on-error>
               </div>
               <div class="os-article-head">
                 <h1 id="osArticleTitle"></h1>
@@ -340,6 +361,7 @@
     </div>
     </div>
 
-    <script type="module" src="/src/main.js"></script>
+
+    <script type="module" src="/src/boot.js"></script>
   </body>
 </html>

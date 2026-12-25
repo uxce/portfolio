@@ -1,55 +1,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { setCarClipBox } from './clipGuard.js';
 
 const HEADLIGHT_COLOR = 0x9FD3FF;
-const GAUGE_GLOW_COLOR = 0xFFF0DC;
-const GAUGE_GLOW_RGBA = 'rgba(255,240,220,1)';
 
-function makeGlowTexture(color) {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  gradient.addColorStop(0, color);
-  gradient.addColorStop(0.5, color.replace('1)', '0.35)'));
-  gradient.addColorStop(1, color.replace('1)', '0)'));
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, size, size);
-  return new THREE.CanvasTexture(canvas);
-}
+const CAR_URL = 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/models/car.glb?v=30d01643';
 
-function makeGaugeGlow(scene, pos) {
-  const light = new THREE.PointLight(GAUGE_GLOW_COLOR, 0.09, 0.25);
-  light.position.copy(pos);
-  scene.add(light);
-
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: makeGlowTexture(GAUGE_GLOW_RGBA),
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    opacity: 0.45,
-  }));
-  sprite.scale.set(0.05, 0.05, 0.05);
-  sprite.position.copy(pos);
-  scene.add(sprite);
-
-  return { light, sprite };
-}
-
-export function loadCar({ scene, manager, screenTexture, onLoaded, onError }) {
-  const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
-
+export function loadCar({ scene, manager, screenTexture, onLoaded, onError, onProgress }) {
+  // The supplied model is uncompressed glTF and requires no Draco decoder.
   const loader = new GLTFLoader(manager);
-  loader.setDRACOLoader(dracoLoader);
-
-  loader.load('https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/models/car.glb', (gltf) => {
+  loader.loadAsync(CAR_URL, (e) => {
+    const frac = e.total ? Math.min(e.loaded / e.total, 1) : 1 - Math.exp(-e.loaded / 8e6);
+    if (onProgress) onProgress(frac);
+  }).then((gltf) => {
     const carModel = gltf.scene;
+    carModel.animations = gltf.animations;
     scene.add(carModel);
 
     carModel.updateMatrixWorld(true);
@@ -80,9 +45,10 @@ export function loadCar({ scene, manager, screenTexture, onLoaded, onError }) {
 
       const screenWorldPos = new THREE.Vector3();
       screenMesh.getWorldPosition(screenWorldPos);
-      const screenSpillLight = new THREE.PointLight(0x6FD8FF, 0.6, 0.35, 2);
+      const screenSpillLight = new THREE.PointLight(0x6FD8FF, 0, 0.35, 2);
       screenSpillLight.position.copy(screenWorldPos);
-      scene.add(screenSpillLight);
+      screenSpillLight.name='stereo-light';
+      carModel.add(screenSpillLight);
     }
 
     const headlightGeo = () => new THREE.PointLight(HEADLIGHT_COLOR, 2, 8);
@@ -92,35 +58,8 @@ export function loadCar({ scene, manager, screenTexture, onLoaded, onError }) {
     headlightR.position.set(-0.58, 0.53, 2.11);
     scene.add(headlightL, headlightR);
 
-    const DOME_LIGHT_COLOR = 0xFFCE7A;
-    const domeLightObj = carModel.getObjectByName('Object_186');
-    let domeLight = null;
-    if (domeLightObj) {
-      const domeWorldPos = new THREE.Vector3();
-      domeLightObj.getWorldPosition(domeWorldPos);
-      domeLight = new THREE.PointLight(DOME_LIGHT_COLOR, 1.8, 2.2, 2);
-      domeLight.position.copy(domeWorldPos);
-      scene.add(domeLight);
-    }
-
-    const gaugeGlass = carModel.getObjectByName('Object_311');
-    if (gaugeGlass) {
-      gaugeGlass.material.transparent = true;
-      gaugeGlass.material.opacity = 0.35;
-      gaugeGlass.material.depthWrite = false;
-    }
-
-    const gaugeGlows = {
-      temp:  makeGaugeGlow(scene, new THREE.Vector3(-0.20, 0.74, 0.62)),
-      rpm:   makeGaugeGlow(scene, new THREE.Vector3(-0.30, 0.73, 0.62)),
-      speed: makeGaugeGlow(scene, new THREE.Vector3(-0.41, 0.73, 0.62)),
-      fuel:  makeGaugeGlow(scene, new THREE.Vector3(-0.51, 0.74, 0.62)),
-    };
-
-    onLoaded({ carModel, headlightL, headlightR, domeLight, gaugeGlows });
-  },
-  undefined,
-  (err) => {
+    onLoaded({ carModel, headlightL, headlightR });
+  }).catch((err) => {
     console.error('[carLoader] failed to load car model:', err);
     if (onError) onError(err);
   });

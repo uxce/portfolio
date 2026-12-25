@@ -9,24 +9,35 @@ body { overflow: hidden; background: #060503; font-family: 'Space Mono', monospa
   filter: contrast(1.06) saturate(1.15) brightness(1.22);
 }
 
+/* Keep the exterior centered in the space beside the navigation. */
+:root { --scene-rail: 0px; }
+@media (min-width: 1000px) and (min-aspect-ratio: 7/5) {
+  :root { --scene-rail: 274px; }
+  #sidebar { width: 296px; }
+  #sidebar .hud-track, #sidebar .hud-artist { overflow-wrap: anywhere; }
+}
+#introLoader { margin-left: var(--scene-rail); }
 #screenFrame {
   position: relative;
-  height: 92vh;
-  width: 122.67vh;
-  max-width: 96vw;
+  margin-left: var(--scene-rail);
+  height: 100vh;
+  width: calc(100vw - var(--scene-rail));
+  max-width: 200vh;
   background: #000;
   overflow: hidden;
-  transition: height 1.6s cubic-bezier(0.65, 0, 0.35, 1),
+  transition: margin-left 1.6s cubic-bezier(0.65, 0, 0.35, 1),
+              height 1.6s cubic-bezier(0.65, 0, 0.35, 1),
               width 1.6s cubic-bezier(0.65, 0, 0.35, 1),
               max-width 1.6s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 #screenFrame.expanded {
+  margin-left: 0;
   height: 100vh;
   width: 100vw;
   max-width: 100vw;
 }
-#screenFrame > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#screenFrame > canvas { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 #transitionFade {
   position: absolute; inset: 0; z-index: 40;
@@ -255,11 +266,16 @@ body.intro-active #hudBottomRight { opacity: 0; pointer-events: none; }
 body.intro-active #sidebar * { pointer-events: none; }
 
 #hud {
-  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: 12px; left: calc(50% + var(--scene-rail) / 2); transform: translateX(-50%);
   z-index: 10; opacity: 0; transition: opacity 1s ease;
   pointer-events: none;
 }
 #hud.visible { opacity: 1; }
+body.hud-hidden #hud { left: 50%; }
+body.hud-hidden #sidebar * { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #hud { transition: opacity 1s ease, left 1.6s cubic-bezier(.65,0,.35,1); }
+}
 .hud-hint {
   font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: 2px;
   color: #5a6a7a; text-shadow: 0 0 6px rgba(170,221,255,0.15);
@@ -855,7 +871,7 @@ body.hud-hidden #hudBottomRight {
 .intro-eye-track { opacity: 0; transition: opacity 0.3s ease; }
 #introScreen.eye .intro-eye-track { opacity: 1; }
 
-:root { --lamp-scale: 58.7; --lamp-x: 0; --lamp-y: 0; }
+:root { --lamp-scale: 63.8; --lamp-x: 0; --lamp-y: 0; }
 .intro-loader { transform: translate(calc(var(--lamp-x) * 1vh), calc(var(--lamp-y) * 1vh)); }
 
 /* gallery head */
@@ -1049,3 +1065,58 @@ body.hud-hidden #hudBottomRight {
   .os-page p, .os-page .about-bio-col p.about-bio { font-size: 15px; }
   .os-article-body p { font-size: 16px; }
 }
+/* hints: allow wrapping on narrow screens */
+.hud-hint { white-space: normal; text-align: center; width: max-content; max-width: 90vw; }
+
+/* phones: get the sidebar out of the way, keep every tab reachable */
+#extClose { z-index: 2; }
+@media (max-width: 640px) {
+  body.panel-open #sidebar { visibility: hidden; }
+  #osNav { margin-right: 52px; padding: 14px 6px 0; gap: 0; overflow-x: auto; }
+  .os-tab { font-size: 13px; letter-spacing: 1px; padding: 10px 6px; }
+  #osClose { top: 10px; right: 10px; }
+}
+#simple h1, #simple h2, #simple p { margin-bottom: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #screenFrame, #transitionFade, #transitionFade.active { transition: none; }
+}
+
+.shell-prompt {
+  display:flex; align-items:baseline; white-space:nowrap; gap:0;
+  font:700 20px/1.32 'Space Mono',monospace; letter-spacing:-.5px;
+  color:#9ecae0; text-shadow:0 0 15px #7acafa38;
+}
+.shell-prompt span {color:#638298}
+.shell-prompt #hudTitle {color:#effaff}
+.shell-prompt i {align-self:center; height:1em; width:.52em; background:#95e2ed; margin-left:.42em}
+@media (prefers-reduced-motion:no-preference){
+  .shell-prompt i {animation:caret 1.22s steps(1,end) infinite}
+}
+@keyframes caret {0%,60%{opacity:1}61%,100%{opacity:.1}}
+@media(max-width:640px){.shell-prompt{font-size:16px}}
+#credentials { margin:auto; width:min(520px,92vw); max-height:86dvh; background:#080f15;
+  color:#e1f4ff; border:1px solid #436072; padding:clamp(20px,4vw,38px); font:14px/1.6 'Space Mono',monospace;}
+#credentials::backdrop {background:#010509cf}
+#credentials small {color:#84c8d7}
+#credentials h2 {margin:15px 0 20px;font:36px 'Bebas Neue',sans-serif;letter-spacing:2px}
+#credentials button {background:none;border:none;color:#aec1ce;cursor:pointer;font:inherit}
+#credentials .credClose {position:absolute;right:14px;top:10px;font-size:25px;padding:0 8px}
+.credList {display:flex;flex-wrap:wrap;gap:12px}
+#credentials .credList button {padding:6px 0;border-bottom:1px solid #334c5b;font-size:12px}
+#credentials button[aria-pressed=true],#credentials button:hover {color:#9beefa;border-color:currentColor}
+#credBody {margin-top:24px;color:#a9bfcf}
+#credBody h3 {color:#f1faff;font-size:18px;margin-bottom:10px}
+
+.walkToggle,.walkPad {
+  position:fixed; z-index:25; right:clamp(14px,2vw,32px);
+  border:1px solid #b3d5ee52; background:#020609bf; color:#d9edf8;
+}
+.walkToggle {
+  top:max(18px,env(safe-area-inset-top)); font:11px monospace;
+  text-transform:uppercase; letter-spacing:.12em; padding:11px 14px; cursor:pointer;
+}
+.walkToggle:is(:hover,:focus-visible){ color:#caffff; border-color:currentColor; }
+.walkPad {display:none;bottom:max(68px,env(safe-area-inset-bottom));width:100px;height:100px;border-radius:50%;touch-action:none;}
+.walkPad span {background:#cbffffaa;width:32px;height:32px;border-radius:50%;pointer-events:none;}
+@media(any-pointer:coarse){.walkPad:not([hidden]){display:grid;place-items:center}}

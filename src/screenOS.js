@@ -69,7 +69,7 @@ const PROJECTS = [
   },
 ];
 
-export function createScreenOS({ cameraRig, heroLoop, kickFilterRepaint, openImage }) {
+export function createScreenOS({ cameraRig, heroLoop, openImage }) {
   const screenOverlay = document.getElementById('screenOverlay');
   const osPanel = document.getElementById('osPanel');
   const osContent = document.getElementById('osContent');
@@ -106,7 +106,7 @@ export function createScreenOS({ cameraRig, heroLoop, kickFilterRepaint, openIma
       card.innerHTML = `
         <span class="os-project-card-img">
           <span class="os-project-card-fallback">${p.monogram}</span>
-          <img src="${p.image}" alt="" loading="lazy" onerror="this.style.display='none'">
+          <img src="${p.image}" alt="" loading="lazy" data-hide-on-error>
         </span>
         <span class="os-project-card-body">
           <span class="os-project-card-top">
@@ -130,7 +130,7 @@ export function createScreenOS({ cameraRig, heroLoop, kickFilterRepaint, openIma
     }
     if (block.type === 'img') {
       return `<figure class="os-article-figure">
-        <img src="${block.src}" alt="${block.caption || ''}" loading="lazy" onerror="this.closest('figure').style.display='none'">
+        <img src="${block.src}" alt="${block.caption || ''}" loading="lazy" data-hide-on-error>
         ${block.caption ? `<figcaption>${block.caption}</figcaption>` : ''}
       </figure>`;
     }
@@ -159,9 +159,11 @@ export function createScreenOS({ cameraRig, heroLoop, kickFilterRepaint, openIma
     osProjectArticle.classList.add('active');
     osContent.scrollTop = 0;
     replayEntrance();
+    if (location.hash !== `#projects/${id}`) history.pushState(null, '', `#projects/${id}`);
   }
 
   function closeProjectArticle() {
+    if (location.hash.startsWith('#projects/')) history.replaceState(null, '', location.pathname + location.search);
     osProjectArticle.classList.remove('active');
     osProjectsList.classList.remove('hidden');
     osContent.scrollTop = 0;
@@ -222,27 +224,26 @@ export function createScreenOS({ cameraRig, heroLoop, kickFilterRepaint, openIma
     if (cameraRig.getState() === 'screen') {
       replayEntrance();
 
-      kickFilterRepaint();
+
     }
   }
 
-  function goToScreenTab(tabId) {
-    const state = cameraRig.getState();
-    if (state === 'transitioning') return;
+  function goToScreenTab(tabId, projectId) {
     activateOsTab(tabId);
-    if (state === 'screen') return;
+    if (projectId) openProjectArticle(projectId);
+    if (cameraRig.getDestination() === 'screen') return;
     cameraRig.beginTransition(screenCamPos, screenCamTarget, 'screen');
   }
 
   function goHome() {
-    const state = cameraRig.getState();
-    if (state === 'transitioning') return;
+    const state = cameraRig.getDestination();
+    const moving = cameraRig.getState() === 'transitioning';
     activateOsTab('about');
     if (state === 'screen') { closeScreen(); return; }
 
     if (state === 'interior') { cameraRig.beginTransition(HERO_SHOTS[0].startPos, HERO_SHOTS[0].startTarget, 'exterior'); return; }
-    if (state === 'freelook') { cameraRig.beginTransition(HERO_SHOTS[0].startPos, HERO_SHOTS[0].startTarget, 'exterior'); return; }
-    heroLoop.start();
+    if (state === 'freelook' || state === 'doorway') { cameraRig.beginTransition(HERO_SHOTS[0].startPos, HERO_SHOTS[0].startTarget, 'exterior'); return; }
+    if (!moving) heroLoop.start();
   }
 
   document.querySelectorAll('.os-tab').forEach(tab => {
@@ -252,5 +253,12 @@ export function createScreenOS({ cameraRig, heroLoop, kickFilterRepaint, openIma
     });
   });
 
-  return { goToScreenTab, goHome, closeScreen, revealScreenPanel };
+  function openFromHash() {
+    const id = location.hash.match(/^#projects\/(\w+)$/)?.[1];
+    if (id && PROJECTS.some((p) => p.id === id)) goToScreenTab('projects', id);
+    else closeProjectArticle();
+  }
+  window.addEventListener('popstate', openFromHash);
+
+  return { openFromHash, goToScreenTab, goHome, closeScreen, revealScreenPanel };
 }
