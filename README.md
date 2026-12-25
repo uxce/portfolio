@@ -2,7 +2,7 @@
 
 ## Local setup
 
-Use Node.js 24. Run `npm ci` and `npm run dev`, then open the /portfolio/ URL printed by Vite. Run `npm run build` to regenerate dist for /portfolio/. Keep your existing .git folder when updating a checkout. Review git status and include new source files when committing.
+Use Node.js 24. Run `npm ci` and `npm run dev`, then open the URL printed by Vite. Run `npm run build` to regenerate dist for the root of alexhila.com. Run `npm run deploy` to publish to GitHub Pages. Keep public/CNAME so each deployment retains the domain.
 
 Keep your internet connection active for the car, gallery and playlist. The car comes directly from the existing Cloudflare R2 link in src/carLoader.js. The GLB and tracks stay on R2. 
 
