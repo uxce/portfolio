@@ -41,5 +41,16 @@ export function createSceneSetup() {
       lens.setSize(w,h);
     }
   }
-  return { scene, camera, renderer, lens, screenFrame, syncFrame };
+  // Match the composer's color space. Restore the target before yielding so
+  // the current scene can keep rendering while the rear coupe compiles.
+  function prepareMaterials(root = scene) {
+    const previous = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(lens.composer.readBuffer);
+      return renderer.compileAsync(root, camera, scene);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+  }
+  return { scene, camera, renderer, lens, screenFrame, syncFrame, prepareMaterials };
 }

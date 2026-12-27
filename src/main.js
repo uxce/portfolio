@@ -24,7 +24,7 @@ import { createModelOutline } from './modelOutline.js';
 import { createClasses } from './classes.js';
 import { INTRO_CAM_POS, INTRO_CAM_TARGET, INTRO_PULL_VIA, INTRO_PULL_MS } from './positions.js';
 
-const { scene, camera, renderer, lens, screenFrame, syncFrame } = createSceneSetup();
+const { scene, camera, renderer, lens, screenFrame, syncFrame, prepareMaterials } = createSceneSetup();
 const compositorFix = createCompositorFix();
 const modelOutline = createModelOutline({ scene, camera, composer: lens.composer });
 
@@ -123,6 +123,8 @@ async function prepareScene() {
     loadCar({ scene, screenTexture: screenTex, onProgress: track('car', 12363692) }),
     loadRoom(track('room', 4814608)),
   ]);
+  clearTimeout(stallTimer);
+  await new Promise(requestAnimationFrame);
   carInteraction.setCarModel(carModel);
   carEffects.attach({ carModel, headlightL, headlightR });
   const lot = createNightScene({ scene, renderer, carModel, room });
@@ -141,11 +143,16 @@ async function prepareScene() {
   modelOutline.begin();
   headlights = [headlightL, headlightR].map(light => ({ light, full: light.intensity }));
   setHeadlights(0);
-  clearTimeout(stallTimer);
+  introScreen.setProgress(.97);
+  await prepareMaterials();
+  introScreen.setProgress(.99);
+  await new Promise(requestAnimationFrame);
+  syncFrame(performance.now());
+  lens.composer.render();
   sceneReady = true;
   introScreen.setProgress(1);
 
-  lot.addCoupe().then(coupe => {
+  lot.addCoupe(prepareMaterials).then(coupe => {
     carInteraction.setFrames(workshop.frames, coupe);
     hasCoupe = true;
     refreshOutline();

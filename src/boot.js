@@ -29,4 +29,10 @@ if (new URLSearchParams(location.search).has('simple')) {
     console.error('[boot] 3D site failed to start:', err);
     window.showSimple(true);
   });
+
+  // The dynamic import waits for its CSS. Load remote typography independently.
+  const fonts = document.createElement('link');
+  fonts.rel = 'stylesheet';
+  fonts.href = 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Rajdhani:wght@500;600;700&display=swap';
+  document.head.append(fonts);
 }

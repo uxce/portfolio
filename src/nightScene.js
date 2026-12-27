@@ -47,14 +47,12 @@ export function createNightScene({ scene, renderer, carModel, room }) {
   garage.applyMatrix4(bayToS14);
   garage.updateMatrixWorld(true);
 
-  async function addCoupe() {
+  async function addCoupe(prepareMaterials) {
     const coupe = await loadPS13();
     coupe.name='PS13';
     coupe.rotation.y=rearCar.yaw;
     const bottom=new THREE.Box3().setFromObject(coupe,true).min.y;
     coupe.position.set(rearCar.x,floor+.022-bottom,rearCar.z);
-    garage.add(coupe);
-    meshes.push(coupe);
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=256;
     const g=canvas.getContext('2d');
@@ -64,6 +62,9 @@ export function createNightScene({ scene, renderer, carModel, room }) {
     shadow.rotation.x=-Math.PI/2;
     shadow.position.y=bottom+.006;
     coupe.add(shadow);
+    await prepareMaterials(coupe);
+    garage.add(coupe);
+    meshes.push(coupe);
     coupe.updateMatrixWorld(true);
     key.intensity=2.65;
     return coupe;

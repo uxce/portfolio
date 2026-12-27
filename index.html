@@ -10,10 +10,18 @@
     <style>
       html, body { margin: 0; background: #060503; overflow: hidden; }
       #viewport { position: fixed; inset: 0; }
-      .intro-loader { width: calc(var(--lamp-scale, 58.7) * 1vh); aspect-ratio: 420 / 120; }
+      :root { --scene-rail: 0px; }
+      @media (min-width: 1000px) and (min-aspect-ratio: 7/5) {
+        :root { --scene-rail: 274px; }
+      }
+      .intro-loader {
+        position: relative; margin-left: var(--scene-rail, 0px);
+        width: calc(var(--lamp-scale, 63.8) * 1vh); aspect-ratio: 420 / 120;
+      }
       .intro-lamp { width: 100%; height: 100%; display: block; }
       #introScreen { position: fixed; inset: 0; z-index: 95; background: #060503;
                      display: flex; align-items: center; justify-content: center; }
+      #introGrainCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     </style>
   </head>
   <body class="intro-active">

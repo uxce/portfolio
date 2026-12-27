@@ -199,6 +199,12 @@ export function createIntroScreen({ fisheye = 0.30 } = {}) {
       (function frame() {
         const now = performance.now();
         const goal = CALIBRATE ? Math.min(target, BUILD_SHARE) : target;
+        // Between chunks the CSS arc keeps moving without rewriting the SVG.
+        if (loadedAt === null && shown === goal) {
+          last = now;
+          requestAnimationFrame(frame);
+          return;
+        }
         shown = Math.min(goal, shown + (now - last) / P.minLoadMs);
         last = now;
         if (shown >= 1 && loadedAt === null) loadedAt = now;
