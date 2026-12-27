@@ -152,7 +152,7 @@ export function createCameraRig({ camera, renderer, screenFrame, lens }) {
     }
     destination = nextState;
 
-    console.log(`[transition] START ${fromState} -> ${nextState} @ ${performance.now().toFixed(0)}ms`);
+    if (import.meta.env?.DEV) console.log(`[transition] START ${fromState} -> ${nextState} @ ${performance.now().toFixed(0)}ms`);
     camState = 'transitioning';
     controls.enabled = false;
     isLooking = false;
@@ -294,7 +294,7 @@ export function createCameraRig({ camera, renderer, screenFrame, lens }) {
       onTransitionFinish = null;
       try {
         finish();
-        console.log(`[transition] FINISHED -> ${camState} @ ${performance.now().toFixed(0)}ms`);
+        if (import.meta.env?.DEV) console.log(`[transition] FINISHED -> ${camState} @ ${performance.now().toFixed(0)}ms`);
       } catch (err) {
         console.error('[transition] finish handler threw:', err);
         controls.enabled = false;

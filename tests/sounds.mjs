@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {samples,LOOP_START} from '../src/effectsData.js';
+import {readFile} from 'node:fs/promises';
+import {LOOP_START} from '../src/effectsData.js';
 import {createCabinSounds} from '../src/cabinSounds.js';
 import {HOLD_MS} from '../src/ignitionCycle.js';
 import {motorGain, WARMUP, engineRPM} from '../src/engine.js';
@@ -32,9 +33,22 @@ class AudioContext {
 globalThis.window={AudioContext};
 const s=createCabinSounds();
 s.unlock();
+const requests = [];
+globalThis.fetch = async path => {
+  requests.push(path);
+  return new Response(await readFile(new URL('../public'+path, import.meta.url)));
+};
+s.crank(0);
+s.catchEngine(HOLD_MS);
+s.update(HOLD_MS,0,false);
+assert(!started.at(-1).loop);
+await Promise.all([s.preloadEngine(),s.preloadEngine()]);
+assert.deepEqual(requests.sort(),['/audio/chime.wav','/audio/motor.wav','/audio/rev.wav']);
+s.update(HOLD_MS+100,0,false);
+assert.equal(started.at(-1).offset,LOOP_START);
+s.stop();
 for(const name of ['chime','click','latch','close','tick','tock','motor','release']){
-  assert(samples[name]);
-  s.play(name);
+  assert(s.play(name),name);
   const v=started.at(-1);
   assert(v.buffer.getChannelData(0).some(x=>Math.abs(x)>.01),name);
   if(name==='chime')assert(v.when>.1);

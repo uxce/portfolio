@@ -5,7 +5,7 @@ const PROJECTS = [
   {
     id: 'pentest',
     monogram: 'PT',
-    image: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/frontpage_cleaned.png',
+    image: 'https://assets.alexhila.com/projects/inbiome/frontpage_cleaned.png',
     name: 'Penetration Test — inBiome',
     status: 'DISCLOSED',
     date: '2026',
@@ -14,19 +14,19 @@ const PROJECTS = [
     body: [
       'inBiome is a Dutch medical research company building a diagnostic platform called Antoni, which analyzes bacterial infections from patient samples within a few hours. Their platform is made up of a Flutter-based web app, two FastAPI backends, and a WordPress site.',
       'To start mapping the attack surface, I ran the Antoni web app through Burp Suite while browsing it normally, then pulled the compiled Flutter JavaScript bundle it was serving from antoni-research.inbiome.com and stepped through the deobfuscated main.dart.js in Chrome DevTools.',
-      { type: 'img', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/burp2_cleaned.png', caption: 'Burp\u2019s proxy history while browsing the app — traffic split across two separate backend hosts, lf-research-api and fa-research-api.' },
+      { type: 'img', src: 'https://assets.alexhila.com/projects/inbiome/burp2_cleaned.png', caption: 'Burp\u2019s proxy history while browsing the app — traffic split across two separate backend hosts, lf-research-api and fa-research-api.' },
       'Digging through the deobfuscated bundle turned up a list of internal API endpoints that weren\u2019t publicly documented. One caught my attention right away: GET /v1/lab_flow_web/organizations. I sent an unauthenticated request to it, and to the equivalent endpoint on the other backend.',
       { type: 'code', lines: [
         'curl -s https://lf-research-api.inbiome.com/v1/lab_flow_web/organizations',
         'curl -s https://fa-research-api.inbiome.com/v1/users/organizations',
       ] },
-      { type: 'img', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/burp_cleaned.png', caption: 'The response — a clean 200 OK with a full JSON body, no token required.' },
+      { type: 'img', src: 'https://assets.alexhila.com/projects/inbiome/burp_cleaned.png', caption: 'The response — a clean 200 OK with a full JSON body, no token required.' },
       'Both endpoints returned full JSON responses with no authentication at all, exposing a list of real client organization names — actual hospitals and research institutions. That\u2019s exactly the kind of client relationship a medical device company would want kept confidential.',
       'As a sanity check, I also tried the login flow itself — first through the browser with a guessable admin/admin combo, then again via Burp Repeater with a random username and password. Both came back 401, which made the contrast clear: the login endpoint was enforcing auth properly, the organizations endpoints just weren\u2019t checking for a token at all.',
-      { type: 'img', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/burp4_cleaned.png', caption: 'Trying admin/admin against the live login form — rejected, as expected.' },
-      { type: 'img', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/burp3_cleaned.png', caption: 'Same test through Repeater with random credentials — also a clean 401.' },
+      { type: 'img', src: 'https://assets.alexhila.com/projects/inbiome/burp4_cleaned.png', caption: 'Trying admin/admin against the live login form — rejected, as expected.' },
+      { type: 'img', src: 'https://assets.alexhila.com/projects/inbiome/burp3_cleaned.png', caption: 'Same test through Repeater with random credentials — also a clean 401.' },
       'The root cause turned out to be a missing authentication check on two endpoints the API\u2019s own OpenAPI spec had explicitly marked as protected. The docs said a valid bearer token was required for every normal endpoint interaction — the server just never enforced it on these two.',
-      { type: 'img', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/inbiome/burp5_cleaned.png', caption: 'The Labflow API\u2019s own docs, spelling out that a bearer token is required for normal endpoint interactions.' },
+      { type: 'img', src: 'https://assets.alexhila.com/projects/inbiome/burp5_cleaned.png', caption: 'The Labflow API\u2019s own docs, spelling out that a bearer token is required for normal endpoint interactions.' },
       'After I disclosed the finding, inBiome acknowledged it and patched both endpoints within the same reporting cycle. Retesting confirmed they now correctly return 401 for unauthenticated requests.',
     ],
     link: { label: '⬡ VIEW SITE →', url: 'https://inbiome.com/' },
@@ -34,7 +34,7 @@ const PROJECTS = [
   {
     id: 'blueteam',
     monogram: 'BT',
-    image: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/hpcc3/hpcc3group.jpg',
+    image: 'https://assets.alexhila.com/projects/hpcc3/hpcc3group.jpg',
     name: 'Hack@UCF Blue Team — Horse Plinko',
     status: '4TH / 55',
     date: 'OCT 2025',
@@ -50,7 +50,7 @@ const PROJECTS = [
   {
     id: 'discord',
     monogram: 'DC',
-    image: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/discMessage/discord.png',
+    image: 'https://assets.alexhila.com/projects/discMessage/discord.png',
     name: 'Discord Message Deleter',
     status: 'SHIPPED',
     date: '2026',
@@ -60,9 +60,9 @@ const PROJECTS = [
       'Discord doesn\u2019t give you a built-in way to bulk-delete your own message history — clearing out an old server or a long DM thread means scrolling and deleting one message at a time. After doing that by hand one too many times, I built a small desktop app to handle it instead.',
       'Under the hood it\u2019s built on discord.py, walking a channel\u2019s message history and queuing up anything that matches your filters (author, channel, date range) for deletion. That queue runs asynchronously in the background so the UI never locks up mid-cleanup, even on a channel with years of history to page through.',
       'Discord\u2019s API rate-limits delete calls aggressively, especially in bulk, so the app throttles its own request rate and backs off automatically when it gets close to a limit rather than hammering the API and getting the account temporarily blocked.',
-      { type: 'img', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/discMessage/example1.png', caption: 'Filtering down to a specific channel and date range before running a cleanup.' },
+      { type: 'img', src: 'https://assets.alexhila.com/projects/discMessage/example1.png', caption: 'Filtering down to a specific channel and date range before running a cleanup.' },
       'Every deletion is verified rather than assumed — the app confirms each message actually came back as removed before checking it off, and a live progress view shows how many messages have been found, queued, and confirmed deleted so a long-running cleanup is something you can watch happen instead of just hoping it worked.',
-      { type: 'img', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/projects/discMessage/example2.png', caption: 'Progress tracking during a run — messages found, queued, and confirmed deleted in real time.' },
+      { type: 'img', src: 'https://assets.alexhila.com/projects/discMessage/example2.png', caption: 'Progress tracking during a run — messages found, queued, and confirmed deleted in real time.' },
       'It\u2019s a small tool, but it\u2019s the kind of thing I end up reaching for constantly — cleaning up old servers, clearing out DMs, or just tidying up message history without babysitting Discord\u2019s UI for an hour.',
     ],
     link: { label: '⬡ VIEW ON GITHUB →', url: 'https://github.com/uxce/DiscordMessageHandler' },
@@ -119,7 +119,7 @@ export function createScreenOS({ cameraRig, heroLoop, openImage }) {
       osProjectGrid.appendChild(card);
     });
   }
-  buildProjectGrid();
+
 
   function renderBodyBlock(block) {
     if (typeof block === 'string') {
@@ -220,6 +220,7 @@ export function createScreenOS({ cameraRig, heroLoop, openImage }) {
     document.querySelectorAll('.os-page').forEach(p => p.classList.toggle('active', p.dataset.panel === tabId));
 
     if (tabId !== 'projects') closeProjectArticle();
+    else if (!osProjectGrid?.childElementCount) buildProjectGrid();
 
     if (cameraRig.getState() === 'screen') {
       replayEntrance();

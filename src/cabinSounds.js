@@ -6,6 +6,27 @@ export function createCabinSounds() {
   let ctx,bus,air,failed=false,hidden=false,crankAt=null,caught=null,motor=null;
   const buffers=new Map(),voices=new Set();
   const AudioAPI=window.AudioContext||window.webkitAudioContext;
+  const recordings = new Map();
+  let loading;
+  function preloadEngine() {
+    loading ??= Promise.all(['motor', 'rev', 'chime'].map(async name => {
+      try {
+        const response = await fetch('/audio/' + name + '.wav');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const wav = new DataView(await response.arrayBuffer());
+        if (wav.byteLength <= 44 || wav.getUint32(0) !== 0x52494646 ||
+            wav.getUint32(40, true) !== wav.byteLength - 44 ||
+            wav.getUint32(20, true) !== 65537 || wav.getUint16(34, true) !== 16 ||
+            ![24000, 44100].includes(wav.getUint32(24, true))) {
+          throw new Error('Expected mono PCM WAV');
+        }
+        recordings.set(name, wav);
+      } catch (err) {
+        console.warn('Cabin recording unavailable', name, err);
+      }
+    }));
+    return loading;
+  }
   function unlock(){
     if(!AudioAPI || failed)return;
     try {
@@ -22,13 +43,12 @@ export function createCabinSounds() {
   }
   function buffer(name){
     if(!buffers.has(name)){
-      const raw=atob(samples[name]);
-      const rate=raw.charCodeAt(24)+256*raw.charCodeAt(25);
-      const audio=ctx.createBuffer(1,(raw.length-44)/2,rate),data=audio.getChannelData(0);
-      for(let j=0,k=44;j<data.length;j++,k+=2){
-        const n=raw.charCodeAt(k)+256*raw.charCodeAt(k+1);
-        data[j]=(n>=32768?n-65536:n)/32768;
-      }
+      const wav = recordings.get(name) ??
+        new DataView(Uint8Array.from(atob(samples[name]), c => c.charCodeAt(0)).buffer);
+      const rate = wav.getUint32(24, true);
+      const audio = ctx.createBuffer(1, (wav.byteLength - 44) / 2, rate);
+      const data = audio.getChannelData(0);
+      for (let j = 0; j < data.length; j++) data[j] = wav.getInt16(44 + j * 2, true) / 32768;
       buffers.set(name,audio);
     }
     return buffers.get(name);
@@ -36,7 +56,7 @@ export function createCabinSounds() {
   // One source plays the key movement, starter engagement, firing and fast idle.
   // Only the sustained region repeats. Restoring a hidden tab skips the starter.
   function play(name,volume=.5,resume=false){
-    if(hidden)return;
+    if(hidden || (!samples[name] && !recordings.has(name)))return;
     const isMotor=name==='motor',voice={name,volume};
     function done(){
       voices.delete(voice);
@@ -61,7 +81,7 @@ export function createCabinSounds() {
       src.start(when,resume?LOOP_START:0);
       if(resume)voice.set(volume,.14);
     }else if(typeof Audio!=='undefined'){
-      const media=new Audio('data:audio/wav;base64,'+samples[name]);
+      const media=new Audio(samples[name] ? 'data:audio/wav;base64,'+samples[name] : '/audio/'+name+'.wav');
       media.volume=volume;
       media.preservesPitch=false;
       if(resume)media.currentTime=LOOP_START;
@@ -149,7 +169,7 @@ export function createCabinSounds() {
     hidden=value;
     if(value){pull=null;cut([...voices].map(v=>v.name));air?.mute();}
   }
-  return {rev,play,unlock,stop,update,mute,crank,abort,
+  return {preloadEngine,rev,play,unlock,stop,update,mute,crank,abort,
     catchEngine(now){crankAt=null;caught=now;}
   };
 }

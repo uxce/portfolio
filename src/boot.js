@@ -1,3 +1,5 @@
+import { carURL, garageURL } from './models.js';
+
 // Image errors do not bubble. Capture them for dynamically created articles too.
 function hideBrokenImage(img) {
   if (img instanceof HTMLImageElement && img.hasAttribute('data-hide-on-error')) {
@@ -18,6 +20,11 @@ window.showSimple = (canRetry) => {
 if (new URLSearchParams(location.search).has('simple')) {
   window.showSimple(true);
 } else {
+  for (const href of [carURL, garageURL]) {
+    const link = document.createElement('link');
+    Object.assign(link, { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href });
+    document.head.append(link);
+  }
   import('./main.js').catch((err) => {
     console.error('[boot] 3D site failed to start:', err);
     window.showSimple(true);

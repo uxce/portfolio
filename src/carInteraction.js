@@ -368,5 +368,5 @@ export function createCarInteraction({camera, renderer, cameraRig, screenOS, mus
     roofLights.update(now);
     if(spill && started!==null) spill.intensity=(engine==='cranking' ? .24 : .6)*(reduced?1:THREE.MathUtils.smoothstep(now-started,440,2500));
   }
-  return {setFrames(list,coupe){frames=list;parked=coupe;if(coupe)bounds.setFromObject(coupe);},setCarModel,update,get phase(){return cycle.state;},get settings(){return dash.settings;}};
+  return {preloadEngine:sound.preloadEngine,setFrames(list,coupe){frames=list;parked=coupe;if(coupe)bounds.setFromObject(coupe);},setCarModel,update,get phase(){return cycle.state;},get settings(){return dash.settings;}};
 }

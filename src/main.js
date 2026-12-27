@@ -1,7 +1,7 @@
 import './style.css';
 import {limitOrbit} from './parking.js';
 import { createCarEffects } from './carEffects.js';
-import { createNightScene } from './nightScene.js';
+import { createNightScene, loadRoom } from './nightScene.js';
 import { initMusicPlayer } from './musicPlayer.js';
 import { createScreenTexture } from './screenTexture.js';
 import { createFilmGrain } from './filmGrain.js';
@@ -108,42 +108,56 @@ function watchStall() {
 }
 watchStall();
 
-const carReady = new Promise((resolve) => {
-  loadCar({
-    scene,
-    screenTexture: screenTex,
-    onProgress: (p) => { watchStall(); introScreen.setProgress(p); },
-    onLoaded: ({ carModel, headlightL, headlightR }) => {
-      carInteraction.setCarModel(carModel);
-      carEffects.attach({ carModel, headlightL, headlightR });
-      createNightScene({ scene, renderer, carModel }).then((lot) => {
-      carEffects.ground.visible = false;
-      workshop=lot.workshop;
-      carInteraction.setFrames(workshop.frames,lot.coupe);
-      walker=createWalk({camera,cameraRig,canvas:renderer.domElement,roots:[lot.room,workshop.root],
-        hasCoupe:!!lot.coupe,shot:HERO_SHOTS[0],blocked:()=>introActive||resumeViewer.isOpen()||exteriorOverlay.isOpen()||
-          !!document.querySelector('dialog[open], #photoLightbox.visible')});
-      modelOutline.setSkip([carEffects.ground, ...lot.meshes]);
-      modelOutline.begin();
-      headlights = [headlightL, headlightR].map((light) => ({ light, full: light.intensity }));
-      headlights.forEach((h) => { h.light.intensity = 0; });
-      clearTimeout(stallTimer);
-      resolve();
-      }).catch(() => window.showSimple(true));
-    },
-    onError: () => window.showSimple(true),
+let sceneReady = false;
+const progress = { car: 0, room: 0 };
+function track(model, expectedBytes) {
+  return ({ loaded, total }) => {
+    watchStall();
+    progress[model] = Math.min(1, loaded / (total || expectedBytes));
+    introScreen.setProgress(.68 * progress.car + .27 * progress.room);
+  };
+}
+
+async function prepareScene() {
+  const [{ carModel, headlightL, headlightR }, room] = await Promise.all([
+    loadCar({ scene, screenTexture: screenTex, onProgress: track('car', 12363692) }),
+    loadRoom(track('room', 4814608)),
+  ]);
+  carInteraction.setCarModel(carModel);
+  carEffects.attach({ carModel, headlightL, headlightR });
+  const lot = createNightScene({ scene, renderer, carModel, room });
+  carEffects.ground.visible = false;
+  workshop = lot.workshop;
+  let hasCoupe = false;
+  carInteraction.setFrames(workshop.frames, null);
+  walker = createWalk({
+    camera, cameraRig, canvas: renderer.domElement, roots: [room, workshop.root],
+    hasCoupe: () => hasCoupe, shot: HERO_SHOTS[0],
+    blocked: () => introActive || resumeViewer.isOpen() || exteriorOverlay.isOpen() ||
+      !!document.querySelector('dialog[open], #photoLightbox.visible'),
   });
+  const refreshOutline = () => modelOutline.setSkip([carEffects.ground, ...lot.meshes]);
+  refreshOutline();
+  modelOutline.begin();
+  headlights = [headlightL, headlightR].map(light => ({ light, full: light.intensity }));
+  setHeadlights(0);
+  clearTimeout(stallTimer);
+  sceneReady = true;
+  introScreen.setProgress(1);
+
+  lot.addCoupe().then(coupe => {
+    carInteraction.setFrames(workshop.frames, coupe);
+    hasCoupe = true;
+    refreshOutline();
+  }).catch(err => console.warn('Rear coupe unavailable', err));
+  carInteraction.preloadEngine();
+}
+
+prepareScene().catch(err => {
+  clearTimeout(stallTimer);
+  console.error('Unable to prepare garage', err);
+  window.showSimple(true);
 });
-
-const fontsReady = Promise.all([
-  document.fonts.load('26px "Bebas Neue"'),
-  document.fonts.load('12px "Space Mono"'),
-  document.fonts.load('bold 12px "Space Mono"'),
-  document.fonts.load('600 16px "Rajdhani"'),
-  document.fonts.load('700 16px "Rajdhani"'),
-]).catch(() => {});
-
-Promise.all([carReady, fontsReady]).then(() => introScreen.setProgress(1));
 
 introScreen
   .complete({
@@ -180,6 +194,7 @@ document.addEventListener('visibilitychange', () => {
 drawScreenTexture();
 function animate() {
   requestAnimationFrame(animate);
+  if (!sceneReady) { introGrain.draw(); return; }
   syncFrame(performance.now());
   const camState = cameraRig.getState();
   if (camState === 'interior' || camState === 'transitioning' || carInteraction.phase!=='off') drawScreenTexture();

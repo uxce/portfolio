@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ camera.position.set(3.3,.55,1);
 const lens={uniforms:{strength:{value:.30},zoom:{value:1.12}}};
 const cameraRig=createCameraRig({camera,renderer,lens,screenFrame:element,kickFilterRepaint(){}});
 const bytes=fs.readFileSync(process.argv[2]);
-const car=(await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
+const car=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
 const named=name=>car.getObjectByName(name);
 const panelCount=named('Object_257').geometry.index.count;
 const spill=new THREE.PointLight(0xffffff,0);spill.name='stereo-light';car.add(spill);

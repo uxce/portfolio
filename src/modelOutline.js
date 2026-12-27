@@ -202,10 +202,10 @@ class ModelOutlinePass extends Pass {
       const seeThrough = mats.some((m) => m && (m.transparent || m.opacity < 1));
       box.setFromObject(o).getCenter(c);
       const d = c.distanceTo(center);
-      if (d < 1.0) near.push(`${o.name || '(unnamed)'}  dist=${d.toFixed(2)}  seeThrough=${seeThrough}`);
+      if (import.meta.env?.DEV && d < 1.0) near.push(`${o.name || '(unnamed)'}  dist=${d.toFixed(2)}  seeThrough=${seeThrough}`);
       if (seeThrough && d < radius) this.glass.push(o);
     });
-    console.log(`[outline] meshes within 1m of the headlight (${this.glass.length} see-through ones hidden):\n` + near.join('\n'));
+    if (import.meta.env?.DEV) console.log(`[outline] meshes within 1m of the headlight (${this.glass.length} see-through ones hidden):\n` + near.join('\n'));
   }
 
   render(renderer, writeBuffer, readBuffer) {

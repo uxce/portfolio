@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "gh-pages": "^6.3.0",
-    "vite": "^8.2.0"
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "three": "^0.185.1"

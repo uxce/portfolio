@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createCarInteraction } from '../src/carInteraction.js';
@@ -9,7 +10,7 @@ import fs from 'node:fs';
 globalThis.self = globalThis;
 globalThis.createImageBitmap = async () => ({width:512,height:512});
 const file = fs.readFileSync(process.argv[2]);
-const parse = async () => (await new GLTFLoader().parseAsync(
+const parse = async () => (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
   file.buffer.slice(file.byteOffset,file.byteOffset + file.byteLength),'')).scene;
 const car = await parse();
 const named = name => car.getObjectByName(name);

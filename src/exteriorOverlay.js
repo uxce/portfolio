@@ -20,6 +20,12 @@ export function createExteriorOverlay({ onProjectOpen } = {}) {
   }
 
   function open(tabId) {
+    if (tabId === 'projects') {
+      panelEl.querySelectorAll('.ext-card img[data-src]').forEach(img => {
+        img.src = img.dataset.src;
+        delete img.dataset.src;
+      });
+    }
     activateTab(tabId);
     overlayEl.classList.add('visible');
     document.body.classList.add('panel-open');

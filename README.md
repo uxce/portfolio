@@ -4,7 +4,7 @@
 
 Use Node.js 24. Run `npm ci` and `npm run dev`, then open the URL printed by Vite. Run `npm run build` to regenerate dist for the root of alexhila.com. Run `npm run deploy` to publish to GitHub Pages. Keep public/CNAME so each deployment retains the domain.
 
-Keep your internet connection active for the car, gallery and playlist. The car comes directly from the existing Cloudflare R2 link in src/carLoader.js. The GLB and tracks stay on R2. 
+Keep your internet connection active for the car, gallery and playlist. The car comes directly from the existing Cloudflare R2 link in src/models.js. All three models and the tracks stay on R2.
 
 ## Try the car
 
@@ -20,7 +20,7 @@ Keep your internet connection active for the car, gallery and playlist. The car 
 
 The accessory chime follows the key click by 180 ms. The second key movement leads into a solenoid and starter engagement after about 215 ms. Hold for 1.35 seconds for the engine to catch. The starter and fast idle share one audio source. The first part plays once and only the phase-matched sustain region repeats. The tach and playback rate follow the same 32-second warm-up curve from about 1,260 to 850 RPM. The water and oil gauges rise gradually. The sound fades to 24% of its current gain during music playback.
 
-The two supplied videos provide the key, chime, failed attempt, starter, catch and core running sound. New generated door effects replace the earlier latch and closing sounds. A generated engine layer adds low frequencies and variation to the short running recording. These clips are embedded in src/effectsData.js. The fan uses fresh filtered noise scheduled continuously in Web Audio. There is no fan recording to repeat. In browsers without Web Audio, basic media playback omits the blower and the idle seam may be audible.
+The two supplied videos provide the key, chime, failed attempt, starter, catch and core running sound. New generated door effects replace the earlier latch and closing sounds. A generated engine layer adds low frequencies and variation to the short running recording. The motor, rev and chime WAVs load from public/audio after scene setup. Short effects remain embedded in src/effectsData.js. The fan uses fresh filtered noise scheduled continuously in Web Audio. There is no fan recording to repeat. In browsers without Web Audio, basic media playback omits the blower and the idle seam may be audible.
 
 For silence after an update, hard-refresh the local site, check tab and site sound permissions and confirm the dev server loaded the new src/effectsData.js. Test with a direct click on the car. The browser opens the audio context on a gesture. A hidden tab mutes effects.
 
@@ -32,9 +32,9 @@ Run these from the source root with dependencies installed. The tests folder is 
 
 ```sh
 npm test
-node tests/stairs.mjs /path/to/garage-nr.glb
-node tests/entry.mjs /path/to/car.glb
-node tests/entry.mjs /path/to/car.glb 0.46 --reduced
-node tests/lights.mjs /path/to/car.glb
-node tests/instruments.mjs /path/to/car.glb
+node tests/stairs.mjs tests/fixtures/garage-nr-fast.glb
+node tests/entry.mjs tests/fixtures/car-fast.glb
+node tests/entry.mjs tests/fixtures/car-fast.glb 0.46 --reduced
+node tests/lights.mjs tests/fixtures/car-fast.glb
+node tests/instruments.mjs tests/fixtures/car-fast.glb
 ```

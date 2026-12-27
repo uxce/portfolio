@@ -1,4 +1,4 @@
-const RESUME_PATH = 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/Resume_Alex_Hila_AUG.pdf';
+const RESUME_PATH = 'https://assets.alexhila.com/Resume_Alex_Hila_AUG.pdf';
 
 export function createResumeViewer() {
   const overlay = document.getElementById('resumeModal');

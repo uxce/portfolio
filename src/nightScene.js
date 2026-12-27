@@ -1,16 +1,20 @@
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { garageURL } from './models.js';
 import {loadPS13} from './ps13.js';
 import {bayToS14,rearCar} from './parking.js';
 import {createWorkshop} from './workshop.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-// garage: hosted on R2 next to the car, modelled with the floor at y = 0
-export async function createNightScene({ scene, renderer, carModel }) {
+export async function loadRoom(onProgress) {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return (await loader.loadAsync(garageURL, onProgress)).scene;
+}
+
+export function createNightScene({ scene, renderer, carModel, room }) {
   const floor = new THREE.Box3().setFromObject(carModel).min.y;
   const garage=new THREE.Group();
   scene.add(garage);
-  const background=loadPS13().catch(err=>{console.warn('Rear coupe unavailable',err);return null;});
-  const { scene: room } = await new GLTFLoader().loadAsync('https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/models/garage-nr.glb');
   room.position.y = floor;
   garage.add(room);
 
@@ -37,8 +41,14 @@ export async function createNightScene({ scene, renderer, carModel }) {
   weather(carModel);
   const meshes = []; room.traverse((o) => { if (o.isMesh) meshes.push(o); });
   const workshop=createWorkshop(garage,room,carModel,floor);
-  const coupe=await background;
-  if(coupe){
+  const key=new THREE.PointLight(0xffebde,0,3.9,1.8);
+  key.position.set(1.35,floor+1.97,-4.47);
+  garage.add(key);
+  garage.applyMatrix4(bayToS14);
+  garage.updateMatrixWorld(true);
+
+  async function addCoupe() {
+    const coupe = await loadPS13();
     coupe.name='PS13';
     coupe.rotation.y=rearCar.yaw;
     const bottom=new THREE.Box3().setFromObject(coupe,true).min.y;
@@ -54,12 +64,12 @@ export async function createNightScene({ scene, renderer, carModel }) {
     shadow.rotation.x=-Math.PI/2;
     shadow.position.y=bottom+.006;
     coupe.add(shadow);
-    const key=new THREE.PointLight(0xffebde,2.65,3.9,1.8);
-    key.position.set(1.35,floor+1.97,-4.47);garage.add(key);
+    coupe.updateMatrixWorld(true);
+    key.intensity=2.65;
+    return coupe;
   }
-  garage.applyMatrix4(bayToS14);
-  garage.updateMatrixWorld(true);
-  return {meshes:[...meshes,workshop.root],room,workshop,coupe};
+  meshes.push(workshop.root);
+  return {meshes,room,workshop,addCoupe};
 }
 
 // honest wear: no added dirt, just uneven gloss and slightly tired paint. Tune WEAR (0 = showroom).

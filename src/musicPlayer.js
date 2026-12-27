@@ -1,11 +1,11 @@
 const playlist = [
-  { title: 'Hazardous Environments',    artist: 'Valve',    src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/music/Hazardous%20Environments.mp3',    duration: '1:53' },
-  { title: 'Cartz',    artist: 'gum.mp3',    src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/music/cartz.mp3',    duration: '2:50' },
-  { title: 'just drifting',    artist: 'Cult Member',    src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/music/just%20drifting.mp3',    duration: '2:56' },
-  { title: 'Till Dawn', artist: 'Janaway',    src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/music/TillDawn.mp3', duration: '5:22' },
-  { title: 'I Could Take U There', artist: 'DazeGxd', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/music/iCouldTakeUthere.mp3', duration: '3:21' },
-  { title: 'Get Lit',  artist: 'ANDRS',  src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/music/getLit.mp3',  duration: '2:23' },
-  { title: 'BACKBONE', artist: 'NOTION', src: 'https://pub-f3421bbecaba465e83e033376eb8cdb2.r2.dev/music/NOTION%20-%20BACKBONE.mp3', duration: '3:07' },
+  { title: 'Hazardous Environments',    artist: 'Valve',    src: 'https://assets.alexhila.com/music/Hazardous%20Environments.mp3',    duration: '1:53' },
+  { title: 'Cartz',    artist: 'gum.mp3',    src: 'https://assets.alexhila.com/music/cartz.mp3',    duration: '2:50' },
+  { title: 'just drifting',    artist: 'Cult Member',    src: 'https://assets.alexhila.com/music/just%20drifting.mp3',    duration: '2:56' },
+  { title: 'Till Dawn', artist: 'Janaway',    src: 'https://assets.alexhila.com/music/TillDawn.mp3', duration: '5:22' },
+  { title: 'I Could Take U There', artist: 'DazeGxd', src: 'https://assets.alexhila.com/music/iCouldTakeUthere.mp3', duration: '3:21' },
+  { title: 'Get Lit',  artist: 'ANDRS',  src: 'https://assets.alexhila.com/music/getLit.mp3',  duration: '2:23' },
+  { title: 'BACKBONE', artist: 'NOTION', src: 'https://assets.alexhila.com/music/NOTION%20-%20BACKBONE.mp3', duration: '3:07' },
 ];
 
 const BAR_COUNT = 28;

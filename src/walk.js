@@ -41,6 +41,7 @@ export function walkMap(roots,level=0,transform=null){
 // The twelve treads run toward negative Z along the right wall.
 // Follow their incline continuously, with a separate map for the mezzanine.
 export function garageFloor(roots,transform=null,hasCoupe=false){
+  const coupePresent = typeof hasCoupe === "function" ? hasCoupe : () => hasCoupe;
   const lower=walkMap(roots,0,transform),upper=walkMap(roots,2.23,transform);
   return (x,z,height)=>{
     let y;
@@ -51,7 +52,7 @@ export function garageFloor(roots,transform=null,hasCoupe=false){
       if(x< -4.95||z> -3.22||(x>4.25&&z> -5.30)||!upper(x,z))return null;
       y=2.23;
     }else{
-      if((hasCoupe&&parkedAt(x,z))||!lower(x,z))return null;
+      if((coupePresent()&&parkedAt(x,z))||!lower(x,z))return null;
       y=0;
     }
     return Math.abs(y-height)<.065?y:null;
