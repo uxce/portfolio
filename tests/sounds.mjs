@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
+import { PerspectiveCamera } from 'three';
 import {readFile} from 'node:fs/promises';
 import {LOOP_START} from '../src/effectsData.js';
 import {createCabinSounds} from '../src/cabinSounds.js';
 import {HOLD_MS} from '../src/ignitionCycle.js';
-import {motorGain, WARMUP, engineRPM} from '../src/engine.js';
+import {motorGain, WARMUP} from '../src/engine.js';
 
 let ctx;
 const started=[];
+const panners=[];
+const shapers=[];
 const param=()=>({value:1,setTargetAtTime(v){this.value=v;},setValueAtTime(v){this.value=v;},cancelScheduledValues(){}});
 class AudioContext {
   constructor(){ctx=this;}
@@ -16,7 +19,17 @@ class AudioContext {
     return {gain:param(),connect(next){return next;},disconnect(){}};
   }
   createBiquadFilter(){
-    return {Q:param(),frequency:param(),connect(next){return next;}};
+    return {Q:param(),gain:param(),frequency:param(),connect(next){return next;}};
+  }
+  createStereoPanner(){
+    const node={pan:param(),connect(next){this.output=next;return next;}};
+    panners.push(node);
+    return node;
+  }
+  createWaveShaper(){
+    const node={connect(next){return next;}};
+    shapers.push(node);
+    return node;
   }
   createBuffer(_,length,rate){
     const pcm=new Float32Array(length);
@@ -43,9 +56,11 @@ s.catchEngine(HOLD_MS);
 s.update(HOLD_MS,0,false);
 assert(!started.at(-1).loop);
 await Promise.all([s.preloadEngine(),s.preloadEngine()]);
-assert.deepEqual(requests.sort(),['/audio/chime.wav','/audio/motor.wav','/audio/rev.wav']);
+assert.deepEqual(requests.sort(),['/audio/chime.wav','/audio/motor.wav?v=s14-crank-3','/audio/rev.wav?v=s14-twin-disc-2']);
 s.update(HOLD_MS+100,0,false);
-assert.equal(started.at(-1).offset,LOOP_START);
+assert.equal(HOLD_MS,1350);
+assert.equal(LOOP_START,33.35);
+assert.equal(started.at(-1).offset,HOLD_MS/1000+.1);
 s.stop();
 for(const name of ['chime','click','latch','close','tick','tock','motor','release']){
   assert(s.play(name),name);
@@ -70,11 +85,15 @@ s.catchEngine(caught);
 s.update(caught,0,false);
 assert(engine===started.at(-1) && !engine.stopped);
 const loud=engine.out.gain.value;
-s.update(caught+WARMUP*1000,0,false);
+assert.equal(engine.buffer.duration,2466718/48000);
+for(let second=1;second<=WARMUP;second++){
+  s.update(caught+second*1000,0,false);
+  assert.equal(engine.playbackRate.value,1);
+}
 const warm=engine.out.gain.value;
 assert.equal(loud,crankLevel);
 assert(loud>warm && loud< warm*1.3 && warm===motorGain(WARMUP));
-assert(Math.abs(engine.playbackRate.value-.975)<.001);
+assert.equal(engine.playbackRate.value,1);
 s.update(caught+34000,0,true);
 assert.equal(engine.out.gain.value,warm*.24);
 s.update(caught+35000,2,false);
@@ -107,4 +126,28 @@ s.stop();
 assert(lastRev.stopped);
 assert(!s.rev(caught+59000));
 assert(restored.stopped);
+const camera = new PerspectiveCamera();
+function listen(x,y,z){
+  camera.position.set(x,y,z);
+  ctx.currentTime += .2;
+  s.update(70000,0,false,camera);
+  return panners.map(node=>node.output.gain.value);
+}
+s.crank(68000);
+s.catchEngine(69350);
+assert.deepEqual(listen(-.36,.9,-.25),[0,0]);
+assert.equal(shapers.length,1);
+const {curve}=shapers[0];
+assert.equal(curve[(curve.length-1)/2],0);
+assert(curve.at(-1)<1 && curve.at(-1)===-curve[0]);
+const [rear,front]=listen(.4,.65,-3);
+assert(rear>front);
+assert(listen(.4,.65,-7)[0]<rear);
+const [back,hood]=listen(0,1,2);
+assert(hood>back);
+listen(2,1,-2);
+assert(panners[0].pan.value<0);
+assert.deepEqual(listen(-.36,.9,-.25),[0,0]);
+s.stop();
+console.log('PASS exterior engine direction, distance, hood, exhaust and cabin return');
 console.log('PASS ignition, sustain boundary, warm-up, music ducking, fresh airflow blocks, visibility and shutdown');

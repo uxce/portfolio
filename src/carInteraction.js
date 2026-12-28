@@ -9,6 +9,7 @@ import { createRoofLights } from './roofLights.js';
 import { createDriverDoor } from './driverDoor.js';
 import { fitKey } from './ignition.js';
 import { createCabinSounds } from './cabinSounds.js';
+import { createExhaust } from './exhaust.js';
 import { HERO_SHOTS } from './heroLoop.js';
 import { interiorCamPos, screenCamPos, screenCamTarget, FREE_LOOK_TARGET } from './positions.js';
 
@@ -31,7 +32,7 @@ export function createCarInteraction({camera, renderer, cameraRig, screenOS, mus
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sound=createCabinSounds();
   const credentials=createCredentials();
-  let frames=[],parked=null;
+  let frames=[],parked=null,updateExhaust;
   const bounds=new THREE.Box3();
   function obstructed(hit){
     if(!parked||!raycaster.ray.intersectsBox(bounds))return false;
@@ -63,6 +64,7 @@ export function createCarInteraction({camera, renderer, cameraRig, screenOS, mus
   let down=null, closeAt=null, thudAt=null, latchAt=null;
   function setCarModel(model) {
     carModel=model;
+    updateExhaust=createExhaust(model,reduced);
     profec=createProfec(model);
     footwell=new THREE.PointLight(0xffd5a0,0,.82,1.55);
     footwell.position.set(-.422,.562,.185);
@@ -361,7 +363,8 @@ export function createCarInteraction({camera, renderer, cameraRig, screenOS, mus
     dash.update(now);
     carEffects?.setClimate?.(dash.settings);
     const engine=cycle.state;
-    const revTime=sound.update(now,cycle.powered && engine!=='cranking'?dash.settings.fan:0,playerState.playing);
+    const revTime=sound.update(now,cycle.powered && engine!=='cranking'?dash.settings.fan:0,playerState.playing,camera);
+    updateExhaust?.(now,engine==='running',revTime);
     footwell.intensity=door.level*(cycle.powered ? .46 : .15);
     profec.update(cycle.powered,engine==='running',revTime,now);
     carEffects?.setRev?.(revTime);

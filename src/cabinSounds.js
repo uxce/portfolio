@@ -1,8 +1,65 @@
-import { samples, LOOP_START } from './effectsData.js';
-import { motorGain, motorRate, ENGAGE_MS, revMix, REV_SECONDS } from './engine.js';
+import { samples, LOOP_START, soundURL } from './effectsData.js';
+import { motorGain, ENGAGE_MS, revMix, REV_SECONDS } from './engine.js';
+import { HOLD_MS } from './ignitionCycle.js';
 import { createAirflow } from './airflow.js';
+import { Vector3, MathUtils } from 'three';
+import { tailpipe } from './exhaust.js';
+
+// Keep the original mono mix inside. Outside, blend two perspectives on the
+// same sample clock so the starter, warm-up, idle and rev never drift apart.
+function engineMix(ctx, bus) {
+  const input = ctx.createGain(), dry = ctx.createGain();
+  input.connect(dry).connect(bus);
+  // Only the exterior paths get extra presence and drive. Keep the direct
+  // cabin feed, music and dashboard sounds out of the saturation stage.
+  const presence = ctx.createBiquadFilter();
+  presence.type = 'peaking';
+  presence.frequency.value = 2100;
+  presence.Q.value = .72;
+  presence.gain.value = 3.5;
+  input.connect(presence);
+  const exterior = ctx.createGain();
+  exterior.gain.value = 1.4;
+  const drive = ctx.createWaveShaper();
+  drive.curve = Float32Array.from({length: 4097}, (_, i) => {
+    const x = i / 2048 - 1;
+    return .72 * Math.tanh(x / .72);
+  });
+  exterior.connect(drive).connect(bus);
+  const hood = new Vector3(0, .65, 1.45);
+  const right = new Vector3(), direction = new Vector3();
+  function emitter(type, hz, boost) {
+    const eq = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), level = ctx.createGain();
+    eq.type = type;
+    eq.frequency.value = hz;
+    eq.gain.value = boost;
+    level.gain.value = 0;
+    presence.connect(eq).connect(pan).connect(level).connect(exterior);
+    return (source, listener, gain) => {
+      direction.subVectors(source, listener).normalize();
+      pan.pan.setTargetAtTime(.78 * direction.dot(right), ctx.currentTime, .075);
+      level.gain.setTargetAtTime(gain, ctx.currentTime, .085);
+    };
+  }
+  const rear = emitter('lowshelf', 240, 5);
+  const front = emitter('highshelf', 1100, 5);
+  let last = -1;
+  function update(camera) {
+    if (ctx.currentTime - last < .03) return;
+    last = ctx.currentTime;
+    const p = camera.position;
+    const outside = MathUtils.smoothstep(Math.max(Math.abs(p.x), Math.abs(p.z) * .85, p.y - .55), .55, 1.02);
+    right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    const distanceGain = source => 1 / (1 + .27 * Math.max(0, p.distanceTo(source) - .8));
+    dry.gain.setTargetAtTime(1 - outside, ctx.currentTime, .085);
+    rear(tailpipe, p, outside * 1.13 * distanceGain(tailpipe));
+    front(hood, p, outside * .95 * distanceGain(hood));
+  }
+  return { input, update };
+}
 
 export function createCabinSounds() {
+  let mix;
   let ctx,bus,air,failed=false,hidden=false,crankAt=null,caught=null,motor=null;
   const buffers=new Map(),voices=new Set();
   const AudioAPI=window.AudioContext||window.webkitAudioContext;
@@ -11,13 +68,13 @@ export function createCabinSounds() {
   function preloadEngine() {
     loading ??= Promise.all(['motor', 'rev', 'chime'].map(async name => {
       try {
-        const response = await fetch('/audio/' + name + '.wav');
+        const response = await fetch(soundURL(name));
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const wav = new DataView(await response.arrayBuffer());
         if (wav.byteLength <= 44 || wav.getUint32(0) !== 0x52494646 ||
             wav.getUint32(40, true) !== wav.byteLength - 44 ||
             wav.getUint32(20, true) !== 65537 || wav.getUint16(34, true) !== 16 ||
-            ![24000, 44100].includes(wav.getUint32(24, true))) {
+            ![24000, 44100, 48000].includes(wav.getUint32(24, true))) {
           throw new Error('Expected mono PCM WAV');
         }
         recordings.set(name, wav);
@@ -55,7 +112,7 @@ export function createCabinSounds() {
   }
   // One source plays the key movement, starter engagement, firing and fast idle.
   // Only the sustained region repeats. Restoring a hidden tab skips the starter.
-  function play(name,volume=.5,resume=false){
+  function play(name,volume=.5,offset=0){
     if(hidden || (!samples[name] && !recordings.has(name)))return;
     const isMotor=name==='motor',voice={name,volume};
     function done(){
@@ -68,25 +125,25 @@ export function createCabinSounds() {
       if(isMotor){
         src.loop=true;src.loopStart=LOOP_START;src.loopEnd=src.buffer.duration;
       }
-      src.connect(gain).connect(bus);
-      gain.gain.value=resume?0:volume;
+      if ((isMotor || name === 'rev') && ctx.createStereoPanner && ctx.createBiquadFilter) {
+        mix ??= engineMix(ctx, bus);
+        src.connect(gain).connect(mix.input);
+      } else src.connect(gain).connect(bus);
+      gain.gain.value=offset?0:volume;
       voice.set=(v,seconds=.15)=>gain.gain.setTargetAtTime(v,ctx.currentTime,seconds);
-      voice.pitch=r=>src.playbackRate.setTargetAtTime(r,ctx.currentTime,.09);
       voice.stop=seconds=>{
         voice.set(0,seconds);
         src.stop(ctx.currentTime+seconds*6);
       };
       src.onended=()=>{src.disconnect();gain.disconnect();done();};
       const when=ctx.currentTime+(name==='chime' ? .18 : 0);
-      src.start(when,resume?LOOP_START:0);
-      if(resume)voice.set(volume,.14);
+      src.start(when,offset);
+      if(offset)voice.set(volume,.14);
     }else if(typeof Audio!=='undefined'){
-      const media=new Audio(samples[name] ? 'data:audio/wav;base64,'+samples[name] : '/audio/'+name+'.wav');
+      const media=new Audio(samples[name] ? 'data:audio/wav;base64,'+samples[name] : soundURL(name));
       media.volume=volume;
-      media.preservesPitch=false;
-      if(resume)media.currentTime=LOOP_START;
+      if(offset)media.currentTime=offset;
       voice.set=v=>{media.volume=v;};
-      voice.pitch=r=>{media.playbackRate=r;};
       voice.stop=()=>{media.pause();media.onended=null;done();};
       media.onended=()=>{
         if(isMotor && !voice.stopping){
@@ -129,7 +186,6 @@ export function createCabinSounds() {
   function stop(){
     cut(['rev'],.045);pull=null;
     if(caught!==null && motor){
-      motor.pitch(.40);
       play('click',.15);
     }
     cut(['motor'],caught===null ? .018 : .135);
@@ -137,8 +193,9 @@ export function createCabinSounds() {
     cut(['chime','release']);
     air?.update(0,1);
   }
-  function update(now,fan,music){
+  function update(now,fan,music,camera){
     if(hidden)return 0;
+    if (camera && (caught !== null || crankAt !== null)) mix?.update(camera);
     let elapsed=0;
     const duck=music ? .24 : 1;
     if(caught!==null){
@@ -151,14 +208,11 @@ export function createCabinSounds() {
       const level=motorGain(age)*duck;
       if(pull)pull.voice.set(level*Math.sin(angle),.028);
       const target=level*Math.cos(angle);
-      if(!motor)motor=play('motor',target,true);
+      // Late downloads and hidden tabs rejoin the recorded warm-up without replaying the crank.
+      if(!motor)motor=play('motor',target,Math.min(LOOP_START,HOLD_MS/1000+age));
       if(motor && motor.volume!==target){
         motor.volume=target;
         motor.set(target,pull ? .028 : .2);
-      }
-      if(motor && age>1.38 && (motor.lastPitch===undefined || now-motor.lastPitch>=45)){
-        motor.pitch(motorRate(age));
-        motor.lastPitch=now;
       }
     }
     if(fan && !air && !failed && ctx?.createBiquadFilter)air=createAirflow(ctx,bus);

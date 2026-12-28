@@ -1,6 +1,6 @@
-// The running section of the recording has a 42 Hz firing pulse (four cylinders).
-export const FAST_IDLE = 1260;
-export const IDLE_RPM = 850;
+// Seconds after ignition. The recorded warm-up ends at 33.35s including the crank.
+export const FAST_IDLE = 1680;
+export const IDLE_RPM = 890;
 export const WARMUP = 32;
 export const ENGAGE_MS = 215;
 function smooth(t,lo,hi){
@@ -12,17 +12,22 @@ export function coldFraction(t){
   const elapsed=Math.max(0,t-1.38);
   return Math.exp(-elapsed/12)*(1-smooth(t,21,WARMUP));
 }
+const warmup = [[1,FAST_IDLE],[2,1550],[4,1520],[6,1430],[8,1440],[10,1345],
+  [12,1290],[14,1190],[16,1150],[18,1090],[20,1050],[24,1005],[28,945],[30,935],[WARMUP,IDLE_RPM]];
+function warmupRPM(t){
+  for(let i=1;i<warmup.length;i++){
+    const [a,x]=warmup[i-1], [b,y]=warmup[i];
+    if(t<=b)return x+(y-x)*smooth(t,a,b);
+  }
+  return IDLE_RPM;
+}
 export function engineRPM(t){
   if(t<=0)return 0;
   const variation=14*Math.sin(2.54*t)+8*Math.sin(4.83*t+.4)
     +4*Math.sin(8.15*t)-11*Math.cos(.87*t);
-  const rpm=IDLE_RPM+(FAST_IDLE-IDLE_RPM)*coldFraction(t);
-  // Follow the original rise in pitch. Modulation begins in the sustain section.
+  // Approximate firing frequencies measured in the new WAV, converted to RPM.
+  const rpm=warmupRPM(t);
   return smooth(t,0,.86)**.54*rpm+smooth(t,1.35,2.8)*variation;
-}
-// The idle is a real recording, so it stays close to its recorded speed.
-export function motorRate(t){
-  return 1+smooth(t,1.65,4)*(.075*coldFraction(t)-.025);
 }
 export function motorGain(t){
   return .28+.075*coldFraction(t);
